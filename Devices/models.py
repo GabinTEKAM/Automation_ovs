@@ -1,3 +1,156 @@
 from django.db import models
+from django.core.exceptions import ValidationError
+from django.core.validators import  RegexValidator
+from django.conf import settings
+from django.utils import timezone
+from cryptography.fernet import Fernet, InvalidToken
+from netmiko.ssh_dispatcher  import CLASS_MAPPER
 
-# Create your models here.
+fernet = Fernet(settings.FERNET_SECRET_KEY)
+mac_validator = RegexValidator(
+    regex=r'^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$',
+    message='Enter a valid MAC address.',
+)
+
+class Apparato(models.Model):
+    PROTOCOL_CHOICES = [('SSH', 'SSH'), ('OpenFlow', 'OpenFlow')]
+    DEVICE_LAYER_CHOICES = [('L2', 'L2'), ('L3', 'L3')]
+
+    device_name = models.CharField(max_length=100, blank=False, null=False)
+    ip_address = models.GenericIPAddressField()
+    device_type = models.CharField(max_length=50, choices=[(dev, dev) for  dev  in  CLASS_MAPPER.keys()
+                                if  not dev.endswith('_telnet')
+                                    and  not dev.endswith('_ssh') ], blank=True )
+    device_layer = models.CharField(max_length=2, choices=DEVICE_LAYER_CHOICES, default='L2')
+    protocol = models.CharField(max_length=20, choices=PROTOCOL_CHOICES)
+    datapath_id = models.CharField(max_length=100, blank=True, null=True)
+    ssh_username = models.CharField(max_length=100, blank=True, null=True)
+    ssh_password = models.BinaryField(blank=True, null=True)
+    enable_password = models.BinaryField(blank=True, null=True)
+    mac_address = models.CharField(max_length=17,validators=[mac_validator],unique=True, blank=True, null=True)
+    
+    def __init__(self, *args, **kwargs):
+        self._plaintext_ssh_password = kwargs.pop('plaintext_ssh_password', None)
+        self._plaintext_enable_password = kwargs.pop('plaintext_enable_password', None)
+        super().__init__(*args, **kwargs)
+    
+    def _encrypt(self, value):
+        return fernet.encrypt(value.encode()) if value else None
+
+    def _decrypt(self, value):
+        try:
+            return fernet.decrypt(value).decode() if value else None 
+        except InvalidToken:
+            return None 
+    
+    def __str__(self):
+        return f"Apparato {self.device_name}-{self.ip_address}"
+
+    @property
+    def decrypted_ssh_password(self):
+        return self._decrypt(self.ssh_password) if self.ssh_password else None
+
+    @decrypted_ssh_password.setter
+    def decrypted_ssh_password(self, value):
+        self.ssh_password = self._encrypt(value)
+
+    @property
+    def decrypted_enable_password(self):
+        return self._decrypt(self.enable_password) if self.enable_password else None
+
+    @decrypted_enable_password.setter
+    def decrypted_enable_password(self, value):
+        self.enable_password = self._encrypt(value)
+
+    def clean(self):
+        if self.protocol == 'SSH':
+            if not self.ssh_username:
+                raise ValidationError({'ssh_username': 'Username required for SSH.'})
+            # Check either the new plaintext password or existing decrypted password
+            if not (self._plaintext_ssh_password or self.decrypted_ssh_password):
+                raise ValidationError({'ssh_password': 'Password required for SSH.'})
+
+    def save(self, *args, **kwargs):
+        if self._plaintext_ssh_password is not None:
+            self.decrypted_ssh_password = self._plaintext_ssh_password
+        if self._plaintext_enable_password is not None:
+            self.decrypted_enable_password = self._plaintext_enable_password
+        super().save(*args, **kwargs) 
+
+    @property
+    def config_complete(self) -> bool:
+        """
+        Read-only property to check if device configuration is complete.
+        A device is considered configured if:
+        1. It has at least one VLAN
+        2. At least one VLAN is assigned to an interface
+        """
+        if not hasattr(self, '_config_complete_cache'):
+            # Cache the result to avoid repeated computations
+            self._config_complete_cache = self._compute_config_complete()
+        return self._config_complete_cache
+
+    def _compute_config_complete(self) -> bool:
+        """Performs the actual computation (separated for clarity)"""
+        return (
+            self.vlans.exists() and 
+            self.interfaces.filter(vlan__isnull=False).exists()
+        )
+    
+class VLAN(models.Model):
+    vlan_description = models.CharField(max_length=100)
+    vlan_number = models.IntegerField()
+    device = models.ForeignKey('Apparato', on_delete=models.CASCADE, related_name='vlans', null=False, blank=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["device", "vlan_number"], name='vlan_number_per_device')
+        ]
+
+    def __str__(self):
+        return f"VLAN {self.vlan_number} - {self.vlan_description}"
+
+class Interfacce(models.Model):
+    MODE_CHOICES = [
+        ('access', 'Access'),
+        ('trunk', 'Trunk'),
+    ]
+    device = models.ForeignKey(
+        'Devices.Apparato',
+        on_delete=models.CASCADE,
+        related_name='interfaces'
+    )
+    interface_name = models.CharField(max_length=100, blank=False, null=False)
+    vlan = models.ForeignKey(
+        'VLAN',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='interfaces'
+    )
+    is_isolated = models.BooleanField(default=False)
+    mode = models.CharField(max_length=10, choices=MODE_CHOICES, blank=True, null=True)
+    isolation_date = models.DateTimeField(blank=True,  null=True)
+    
+    def clean(self):
+        if self.mode and not self.vlan:
+            raise ValidationError("VLAN must be selected when mode is specified")
+        if self.vlan and self.vlan.device_id != self.device_id:
+            raise ValidationError("The selected VLAN does not belong to the same Device")
+    
+    def save(self, *args, **kwargs):
+        if self.pk:
+            old = Interfacce.objects.get(pk=self.pk)
+            if not old.is_isolated and self.is_isolated:
+                self.isolation_date = timezone.now()
+            elif not self.is_isolated:
+                self.isolation_date = None  # Optional: clear it if unisolated
+        elif self.is_isolated:
+            self.isolation_date = timezone.now()
+        # automatic validation for  each  creation or  modification
+        self.clean()
+        super().save(*args, **kwargs)
+
+class Configfile(models.Model):
+    conf_file = models.FileField()
+    device = models.ForeignKey("Devices.Apparato", on_delete=models.CASCADE, related_name='files',  null=False, blank=False)

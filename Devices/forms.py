@@ -71,3 +71,17 @@ class InterfaceForm(forms.ModelForm):
             if self.instance and self.instance.pk:
                 self.fields['interface_name'].initial = ""
                 self.fields['device'].initial = ""
+
+
+class ApparatoUpdateForm(forms.ModelForm):
+    class Meta:
+        model = Apparato
+        fields = '__all__'  # Allow editing all fields by default
+
+    def __init__(self, *args, **kwargs):
+        self.has_interfaces = kwargs.pop('has_interfaces', False)
+        super().__init__(*args, **kwargs)
+
+        if self.has_interfaces:
+            self.fields['protocol'].disabled = True
+            self.fields['device_type'].disabled = True

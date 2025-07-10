@@ -7,10 +7,6 @@ from cryptography.fernet import Fernet, InvalidToken
 from netmiko.ssh_dispatcher  import CLASS_MAPPER
 
 fernet = Fernet(settings.FERNET_SECRET_KEY)
-mac_validator = RegexValidator(
-    regex=r'^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$',
-    message='Enter a valid MAC address.',
-)
 
 class Apparato(models.Model):
     PROTOCOL_CHOICES = [('SSH', 'SSH'), ('OpenFlow', 'OpenFlow')]
@@ -27,7 +23,6 @@ class Apparato(models.Model):
     ssh_username = models.CharField(max_length=100, blank=True, null=True)
     ssh_password = models.BinaryField(blank=True, null=True)
     enable_password = models.BinaryField(blank=True, null=True)
-    mac_address = models.CharField(max_length=17,validators=[mac_validator],unique=True, blank=True, null=True)
     
     def __init__(self, *args, **kwargs):
         self._plaintext_ssh_password = kwargs.pop('plaintext_ssh_password', None)

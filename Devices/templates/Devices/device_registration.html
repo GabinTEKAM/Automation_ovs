@@ -1,0 +1,539 @@
+{% extends "index.html" %}
+{% load static %}
+
+{% block extra_head %}
+<link href="{% static 'devices/interfaces.css' %}" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+    .form-table select, .form-table input {
+        width: 100%;
+        padding: 8px;
+        border-radius: 4px;
+        border: 1px solid #ced4da;
+    }
+    .form-table th {
+        white-space: nowrap;
+    }
+    .is-invalid {
+        border-color: #dc3545 !important;
+    }
+    .invalid-feedback {
+        display: block;
+        width: 100%;
+        margin-top: 0.25rem;
+        font-size: 0.875em;
+        color: #dc3545;
+    }
+    .text-muted {
+        opacity: 0.7;
+    }
+    .text-muted input,
+    .text-muted select {
+        background-color: #f8f9fa;
+        cursor: not-allowed;
+    }
+    .deleted-row {
+        display: none !important;
+    }
+    input[name*="-DELETE"],
+    input[name*="-id"] {
+        display: none !important;
+    }
+    .required-field::after {
+        content: " *";
+        color: #dc3545;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="interface-manager-container">
+    <!-- CSV Import Card -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5><i class="fas fa-file-import me-2"></i>CSV Import</h5>
+        </div>
+        <div class="card-body">
+            <form id="csvImportForm" enctype="multipart/form-data">
+                {% csrf_token %}
+                <div class="input-group mb-3">
+                    <input type="file" class="form-control" name="csv_file" accept=".csv" required>
+                    <button class="btn btn-primary" type="submit">
+                        <i class="fas fa-upload me-2"></i>Import CSV
+                    </button>
+                </div>
+                <small class="text-muted">
+                    CSV format header: device_name,ip_address,device_type,device_layer, protocol,ssh_username,ssh_password,enable_password
+                </small>
+            </form>
+        </div>
+    </div>
+
+    <!-- Device Registration Form -->
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5><i class="fas fa-server me-2"></i>Device Registration</h5>
+            <div>
+                <button type="button" class="btn btn-success me-2" id="saveBtn">
+                    <i class="fas fa-save me-2"></i>Save Configuration
+                </button>
+                <button type="button" class="btn btn-secondary" id="addFormBtn">
+                    <i class="fas fa-plus me-2"></i>Add Device
+                </button>
+            </div>
+        </div>
+        <div class="card-body">
+            <form method="post" id="deviceForm">
+                {% csrf_token %}
+                <input type="hidden" name="submit_form" value="1">
+                {{ formset.management_form }}
+                
+                <div class="table-responsive">
+                    <table class="table verticle-middle table-hover form-table table-responsive-sm" id="deviceTable">
+                        <thead class="table-light">
+                            <tr>
+                                <th scope="col" class="required-field">Device Name</th>
+                                <th scope="col" class="required-field">IP Address</th>
+                                <th scope="col"  >Type</th>
+                                <th scope="col" class="required-field">Protocol</th>
+                                <th scope="col" class="required-field">Layer</th>
+                                <th scope="col">SSH Username</th>
+                                <th scope="col">SSH Password</th>
+                                <th scope="col">Enable Password</th>
+                                <th scope="col">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="formsContainer">
+                            {% for form in formset %}
+                            <tr class="gabino {% if form.errors %}table-warning{% endif %}" 
+                                data-form-id="{{ form.prefix }}">
+                                <td>{{ form.device_name }}{{ form.device_name.errors }}</td>
+                                <td>{{ form.ip_address }}{{ form.ip_address.errors }}</td>
+                                <td>{{ form.device_type }}{{ form.device_type.errors }}</td>
+                                <td>{{ form.protocol }}{{ form.protocol.errors }}</td>
+                                <td>{{ form.device_layer }}{{ form.device_layer.errors }}</td>
+                                <td>{{ form.ssh_username }}{{ form.ssh_username.errors }}</td>
+                                <td>{{ form.ssh_password }}{{ form.ssh_password.errors }}</td>
+                                <td>{{ form.enable_password }}{{ form.enable_password.errors }}</td>
+                                <td>
+                                    <button type="button" class="btn btn-sm btn-danger remove-btn">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                    {{ form.DELETE }}
+                                    {{ form.id }}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- CSV Preview Modal -->
+<div class="modal fade" id="csvPreviewModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">CSV Import Preview</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Device Name</th>
+                            <th>IP Address</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="csvPreviewBody"></tbody>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="confirmImportBtn">Import Valid Rows</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Status Toast -->
+<div class="position-fixed bottom-0 end-0 p-3" style="z-index: 11">
+    <div id="statusToast" class="toast" role="alert">
+        <div class="toast-header">
+            <strong class="me-auto">System Notification</strong>
+            <button type="button" class="btn-close" data-bs-dismiss="toast"></button>
+        </div>
+        <div class="toast-body"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// Utility functions
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+function showToast(message, type = 'info') {
+    const toast = document.getElementById('statusToast');
+    const toastBody = toast.querySelector('.toast-body');
+    
+    toast.className = 'toast';
+    toast.classList.add(`bg-${type}`);
+    toastBody.textContent = message;
+    new bootstrap.Toast(toast).show();
+}
+
+// Form management
+document.addEventListener('DOMContentLoaded', function() {
+    const formsContainer = document.getElementById('formsContainer');
+    const addFormBtn = document.getElementById('addFormBtn');
+    const saveBtn = document.getElementById('saveBtn');
+    const totalForms = document.getElementById('id_form-TOTAL_FORMS');
+    const formPrefix = 'form';
+    const toast = new bootstrap.Toast(document.getElementById('statusToast'));
+    
+    // Initialize all forms
+    function initializeForms() {
+        document.querySelectorAll('.gabino').forEach(row => {
+            // Hide system fields
+            row.querySelectorAll('input[name*="-DELETE"], input[name*="-id"]').forEach(input => {
+                input.style.display = 'none';
+            });
+            
+            // Setup protocol fields
+            updateProtocolFields(row);
+            
+            // Attach remove handler
+            attachRemoveHandler(row);
+            
+            // Hide already deleted rows
+            const deleteInput = row.querySelector('input[name*="-DELETE"]');
+            if (deleteInput && deleteInput.checked) {
+                row.classList.add('deleted-row');
+                row.style.display = 'none';
+            }
+        });
+    }
+    
+    // Add new form
+    addFormBtn.addEventListener('click', function() {
+        const formCount = parseInt(totalForms.value);
+        const templateRow = document.querySelector('.gabino:not(.deleted-row)');
+        
+        if (!templateRow) return;
+        
+        const newRow = templateRow.cloneNode(true);
+        const newPrefix = formCount;
+        
+        // Update all inputs in the new row
+        newRow.querySelectorAll('input, select').forEach(input => {
+            if (input.name) {
+                input.name = input.name.replace(/-\d+-/, `-${newPrefix}-`);
+                input.id = input.id.replace(/-\d+-/, `-${newPrefix}-`);
+                input.value = '';
+                if (input.type === 'checkbox') input.checked = false;
+                input.classList.remove('is-invalid');
+            }
+        });
+        
+        // Clear errors
+        newRow.querySelectorAll('.errorlist').forEach(el => el.remove());
+        newRow.classList.remove('table-warning', 'deleted-row');
+        newRow.style.display = '';
+        newRow.setAttribute('data-form-id', `${formPrefix}-${newPrefix}`);
+        
+        // Add to container
+        formsContainer.appendChild(newRow);
+        totalForms.value = formCount + 1;
+        
+        // Initialize new row
+        updateProtocolFields(newRow);
+        attachRemoveHandler(newRow);
+    });
+    
+    // Remove form handler
+    function attachRemoveHandler(row) {
+        const removeBtn = row.querySelector('.remove-btn');
+        if (removeBtn) {
+            removeBtn.onclick = function() {
+                const visibleRows = Array.from(formsContainer.querySelectorAll('.gabino'))
+                    .filter(r => !r.classList.contains('deleted-row') && r.style.display !== 'none');
+
+                if (visibleRows.length <= 1) {
+                    showToast(" you can not delete the last entry.", "warning");
+                    return;
+                }
+
+                const deleteInput = row.querySelector('input[name*="-DELETE"]');
+                if (deleteInput) {
+                    deleteInput.checked = true;
+                    deleteInput.value = true;  // Ensure value is set
+                    row.classList.add('deleted-row');
+                    row.style.display = 'none';
+
+                    const idInput = row.querySelector('input[name*="-id"]');
+                    if (idInput && idInput.value) {
+                        idInput.disabled = false;
+                    }
+                }
+            };
+        }    
+    }
+    
+    // Protocol field handling
+    function updateProtocolFields(row) {
+        const protocolSelect = row.querySelector('[name*="-protocol"]');
+        if (!protocolSelect) return;
+        
+        const protocol = protocolSelect.value;
+        const isSSH = protocol === 'SSH';
+        const isOpenFlow = protocol === 'OpenFlow';
+        const noProtocolSelected = !protocol; // Add this check
+
+        
+        // SSH fields
+        ['device_type', 'ssh_username', 'ssh_password', 'enable_password'].forEach(field => {
+            const input = row.querySelector(`[name*="-${field}"]`);
+            if (input) {
+                input.disabled = noProtocolSelected || !isSSH;
+                input.required = isSSH;
+                input.closest('td').classList.toggle('text-muted', !isSSH);
+                if (!isSSH) {
+                    input.value = null;  // Set value to "none" if not SSH
+                }
+            }
+        });
+        
+        
+    }
+    
+    // Protocol change handler
+    formsContainer.addEventListener('change', function(e) {
+        if (e.target.name.includes('-protocol')) {
+            updateProtocolFields(e.target.closest('.gabino'));
+        }
+    });
+    
+    // Form validation
+    function validateForm() {
+        let isValid = true;
+        const forms = document.querySelectorAll('#formsContainer .gabino:not(.deleted-row)');
+        
+        forms.forEach(row => {
+            // Clear previous validation
+            row.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
+            row.querySelectorAll('.invalid-feedback').forEach(el => el.remove());
+            
+            // Required field validation
+            const requiredFields = [
+                { name: 'device_name', message: 'Device name is required' },
+                { name: 'ip_address', message: 'Valid IP address is required' },
+                { name: 'protocol', message: 'Protocol is required' },
+                { name: 'device_layer', message: 'Layer is required' }
+            ];
+            
+            // Protocol-specific fields
+            const protocol = row.querySelector('[name*="-protocol"]').value;
+            if (protocol === 'SSH') {
+                requiredFields.push(
+                    { name: 'ssh_username', message: 'SSH username is required' },
+                    { name: 'ssh_password', message: 'SSH password is required' }
+                );
+            } 
+            
+            // Validate each required field
+            requiredFields.forEach(field => {
+                const input = row.querySelector(`[name*="-${field.name}"]`);
+                if (input && !input.value.trim()) {
+                    markFieldInvalid(input, field.message);
+                    isValid = false;
+                }
+            });
+            
+            // IP address validation
+            const ipInput = row.querySelector('[name*="-ip_address"]');
+            if (ipInput && ipInput.value && !isValidIP(ipInput.value)) {
+                markFieldInvalid(ipInput, 'Invalid IP address format');
+                isValid = false;
+            }
+        });
+        
+        return isValid;
+    }
+    
+    function markFieldInvalid(input, message) {
+        input.classList.add('is-invalid');
+        const errorDiv = document.createElement('div');
+        errorDiv.className = 'invalid-feedback';
+        errorDiv.textContent = message;
+        input.parentNode.appendChild(errorDiv);
+    }
+    
+    function isValidIP(ip) {
+        const ipPattern = /^(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
+        return ipPattern.test(ip);
+    }
+    
+    // Form submission
+    saveBtn.addEventListener('click', function() {
+        if (validateForm()) {
+            document.getElementById('deviceForm').submit();
+        } else {
+            showToast('Please correct the errors before submitting', 'danger');
+        }
+    });
+    
+    // CSV Import Handling
+    document.getElementById('csvImportForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const formData = new FormData();
+        formData.append('csv_file', document.querySelector('#csvImportForm input[type="file"]').files[0]);
+        
+        try {
+            const response = await fetch("{% url 'device-import' %}", {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-CSRFToken': getCookie('csrftoken')
+                }
+            });
+            
+            const data = await response.json();
+            
+            if (data.status === 'success') {
+                showCsvPreview(data.devices);
+            } else {
+                showToast(data.message || 'CSV processing failed', 'danger');
+            }
+        } catch (error) {
+            showToast('Network error during CSV import', 'danger');
+        }
+    });
+    
+    function showCsvPreview(devices) {
+        const previewBody = document.getElementById('csvPreviewBody');
+        previewBody.innerHTML = '';
+        
+        devices.forEach(device => {
+            const isValid = validateCsvRow(device);
+            const row = document.createElement('tr');
+            row.className = isValid ? '' : 'table-warning';
+            row.innerHTML = `
+                <td>${device.device_name || ''}</td>
+                <td>${device.ip_address || ''}</td>
+                <td>${isValid ? '✅ Valid' : '⚠️ Check required fields'}</td>
+            `;
+            previewBody.appendChild(row);
+        });
+        
+        new bootstrap.Modal(document.getElementById('csvPreviewModal')).show();
+    }
+    
+    function validateCsvRow(device) {
+        if (!device.device_name || !device.ip_address ||
+            !device.protocol || !device.device_layer) {
+            return false;
+        }
+        
+        if (device.protocol === 'SSH' && (!device.ssh_username || !device.ssh_password)) {
+            return false;
+        }
+        
+        return isValidIP(device.ip_address);
+    }
+    
+    // Confirm CSV Import
+    document.getElementById('confirmImportBtn').addEventListener('click', function() {
+        const modal = bootstrap.Modal.getInstance('#csvPreviewModal');
+        modal.hide();
+        
+        fetch("{% url 'device-import' %}", {
+            method: 'POST',
+            body: new FormData(document.getElementById('csvImportForm')),
+            headers: {
+                'X-CSRFToken': getCookie('csrftoken')
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'success') {
+                const validDevices = data.devices.filter(device => validateCsvRow(device));
+                addDevicesToFormset(validDevices);
+                showToast(`${validDevices.length} devices imported`, 'success');
+            }
+        });
+    });
+    
+    function addDevicesToFormset(devices) {
+        const formCount = parseInt(totalForms.value);
+        
+        devices.forEach((device, index) => {
+            const newPrefix = formCount + index;
+            const newRow = document.querySelector('.gabino:not(.deleted-row)').cloneNode(true);
+            
+            // Update ALL fields including DELETE and id
+            newRow.querySelectorAll('[name], [id]').forEach(input => {
+                if (input.name) {
+                    input.name = input.name.replace(/-\d+-/, `-${newPrefix}-`);
+                }
+                if (input.id) {
+                    input.id = input.id.replace(/-\d+-/, `-${newPrefix}-`);
+                }
+                
+                // Set values for regular fields
+                if (device[input.name.split('-').pop()] && 
+                    !input.name.includes('-DELETE') && 
+                    !input.name.includes('-id')) {
+                    input.value = device[input.name.split('-').pop()];
+                }
+            });
+            
+            // Explicitly set DELETE checkbox
+            const deleteInput = newRow.querySelector('input[name*="-DELETE"]');
+            if (deleteInput) {
+                deleteInput.checked = false;
+                deleteInput.value = "1";  // Ensure value is set
+            }
+            
+            // Clear errors and reset state
+            newRow.querySelectorAll('.errorlist').forEach(el => el.remove());
+            newRow.classList.remove('table-warning', 'deleted-row');
+            newRow.style.display = '';
+            newRow.setAttribute('data-form-id', `${formPrefix}-${newPrefix}`);
+            
+            // Add to container
+            formsContainer.appendChild(newRow);
+            
+            // Initialize protocol fields
+            updateProtocolFields(newRow);
+            attachRemoveHandler(newRow);
+        });
+        
+        // Update form count
+        totalForms.value = formCount + devices.length;
+    }
+    // Initialize
+    initializeForms();
+});
+</script>
+{% endblock %}

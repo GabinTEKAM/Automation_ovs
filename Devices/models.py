@@ -1,6 +1,6 @@
 from django.db import models
+from django.db.models import Count, Q, Case, When, Value, CharField
 from django.core.exceptions import ValidationError
-from django.core.validators import  RegexValidator
 from django.conf import settings
 from django.utils import timezone
 from cryptography.fernet import Fernet, InvalidToken
@@ -92,6 +92,25 @@ class Apparato(models.Model):
             self.interfaces.filter(vlan__isnull=False).exists()
         )
     
+    @staticmethod
+    def with_configuration_state():
+        """
+        Annotate each device with a 'configuration_state' string:
+        - 'No interfaces discovered'
+        - 'Not configured'
+        - 'Configured'
+        """
+        return Apparato.objects.annotate(
+            interface_count=Count('interfaces', distinct=True),
+            vlan_count=Count('interfaces__vlan', filter=Q(interfaces__vlan__isnull=False), distinct=True),
+            configuration_state=Case(
+                When(interface_count=0, then=Value("No interfaces discovered")),
+                When(Q(interface_count__gt=0) & Q(vlan_count=0), then=Value("Not configured")),
+                When(Q(vlan_count__gt=0), then=Value("Configured")),
+                default=Value("Unknown"),
+                output_field=CharField()
+            )
+        )
 class VLAN(models.Model):
     vlan_description = models.CharField(max_length=100)
     vlan_number = models.IntegerField()

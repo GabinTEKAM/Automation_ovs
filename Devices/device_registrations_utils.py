@@ -126,9 +126,7 @@ def collect_interfaces(request, device):
             }
         
         SSH_device = NetworkDevice(device_params)
-        print('ssh_device:', SSH_device)
         interfaces =SSH_device.interface_discovery()
-        print('Interfaces collected:', interfaces)
         # Clear existing interfaces first?
         Interfacce.objects.filter(device=device).delete()
         

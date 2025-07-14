@@ -3,5 +3,10 @@ from  .views import *
 
 urlpatterns = [
     path("device-config/", DeviceRegistrationView.as_view(),name="device-config" ), 
-    path("import-devices", DeviceCSVImportView.as_view(), name="device-import")
+    path("import-devices", DeviceCSVImportView.as_view(), name="device-import"), 
+    path("device-list/", DeviceListView.as_view(), name="device-list"),
+    path("device-update/<int:pk>/", DeviceUpdateView.as_view(), name="device-update"),
+    path("<int:pk>/device-delete/", DeviceDeleteView.as_view(), name="device-delete"),
+    path("device-status/", DeviceStatusBatchView.as_view(), name="device-status"),
+    path("device-inventory/", DeviceListInventoryView.as_view(), name="device-inventory"),
 ]

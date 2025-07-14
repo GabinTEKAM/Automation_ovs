@@ -21,7 +21,6 @@ class TemplateLoader:
     
     def render(self, vendor, template_name, context):
         template_path = f"{vendor}/{template_name}.j2"
-        print(template_path)
         try:
             template = self.env.get_template(template_path)
         except Exception as e:
@@ -44,7 +43,7 @@ class NetworkDevice:
             'dlink': 'dlink_ds'
         }
 
-    def connect(self, max_retries=3, retry_delay=5):
+    def connect(self, max_retries=1, retry_delay=5):
         """Establish SSH connection with error handling"""
         netmiko_params = {
             'device_type': self._netmiko_type_map.get(self.device_type, 'cisco_ios'),
@@ -126,7 +125,6 @@ class NetworkDevice:
 
         try:
             self._send_commands(all_commands)
-            print(f"Created VLANs: {[v['vlan_id'] for v in vlan_list]}")
         except Exception as e:
             print(f"VLAN creation failed: {str(e)}")
             raise
@@ -160,7 +158,6 @@ class NetworkDevice:
     
     
     def interface_discovery(self):
-        print('gabino', self.connection)
         if not self.connection:
             self.connect()
         try:

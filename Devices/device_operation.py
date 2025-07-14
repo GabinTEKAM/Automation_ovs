@@ -1,15 +1,19 @@
 import csv
 from io import StringIO
 from django.forms import modelformset_factory
-from django.views import View 
-from django.views.generic.edit import UpdateView
-
+from django.views import View
+from django.views.generic import TemplateView
+from django.views.generic.edit import UpdateView, DeleteView
+from django.core.cache import cache
 from django.shortcuts import redirect, render
 from django.http import HttpResponseBadRequest, JsonResponse
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_exempt
 from django.db import transaction
-from django.urls import reverse_lazy  
+from django.urls import reverse_lazy
+
+from Devices.Devices_connect import NetworkDevice
+from Devices.flows_utils import get_device_status, get_nodes  
 from .device_registrations_utils import process_openflow_devices,  process_ssh_devices  
 from .forms import ApparatoForm, ApparatoUpdateForm
 from .models import  Apparato, Interfacce 
@@ -79,14 +83,18 @@ class DeviceUpdateView(UpdateView):
         return kwargs
 
     def form_valid(self, form):
-        device = self.get_object()
+        # device = self.get_object()
+        device = form.save(commit=False)
         has_interfaces = Interfacce.objects.filter(device_id=device.id).exists()
-
         # Server-side enforcement (protection from tampering)
         if has_interfaces:
             form.instance.protocol = device.protocol
             form.instance.device_type = device.device_type
-
+        if  form.cleaned_data['ssh_password']: 
+            device.ssh_password = device._encrypt(form.cleaned_data['ssh_password'])
+        if  form.cleaned_data['enable_password']: 
+            device.enable_password = device._encrypt(form.cleaned_data['enable_password'])
+        device.save()
         return super().form_valid(form)
 
 
@@ -125,4 +133,107 @@ class DeviceCSVImportView(View):
             except Exception as e:
                 return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
 
-        return JsonResponse({'status': 'error', 'message': 'Invalid request'}, status=400)
+        return JsonResponse({'status': 'error', 'message': 'Invalid request'}, status=400) 
+
+class DeviceListView(TemplateView):
+    """Main interface configuration dashboard"""
+    template_name = 'Devices/device_list.html'    
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        apparati = Apparato.objects.all().order_by("device_name")  # Get all model instances
+        formset_data = []
+        for device in apparati:
+            formset_data.append({
+                'id': device.id,
+                'device_name': device.device_name,
+                'ip_address': device.ip_address,
+                'device_type': device.device_type,
+                "protocol":  device.protocol,
+                "device_layer":  device.device_layer,
+            })
+        context['devices'] = formset_data
+        return  context
+
+class DeviceDeleteView(DeleteView):
+    model = Apparato
+    success_url = reverse_lazy('device-list')  # Adjust name
+    template_name = 'devices/device_confirm_delete.html'  # Not used with modal, but required
+
+    def delete(self, request, *args, **kwargs):
+        return super().delete(request, *args, **kwargs) 
+
+class DeviceStatusBatchView(View):
+    def get(self, request):
+        response_data = []
+        devices = Apparato.objects.all()
+        
+        for device in devices:
+            print(f"Checking status for device ID: {device}")
+            # Use cache to avoid repeated checks within 2 minutes
+            cache_key = f"device_status_{device.id}"
+            cached_status = cache.get(cache_key)
+
+            if cached_status is not None:
+                status = cached_status
+            else:
+                if device.protocol == "SSH":
+                    status = self.check_ssh_device(device)
+                elif device.protocol == "OpenFlow":
+                    status = self.check_openflow_device(device)
+                else:
+                    status = "unknown"
+                
+                # Cache for 2 minutes
+                cache.set(cache_key, status, timeout=120)
+
+            response_data.append({
+                "id": device.id,
+                "device_name": device.device_name,
+                "status": status,
+            })
+
+        return JsonResponse(response_data, safe=False)
+
+    def check_ssh_device(self, device):
+        try:
+            device_params = {
+                "host": device.ip_address,
+                "device_type": device.device_type,
+                "username": device.ssh_username,
+                "password": device.decrypted_ssh_password,
+                "secret": device.decrypted_enable_password,
+            }
+            # Create and connect the device
+            SSH_device = NetworkDevice(device_params)
+            SSH_device.connect()
+            SSH_device.disconnect()
+            return "up"
+        except Exception as  e:
+            print(f"SSH connection failed for {device.ip_address}: {str(e)}")
+            return "down"
+
+    def check_openflow_device(self, device):
+        try:
+            return get_device_status(get_nodes(), device.ip_address) or "down"
+        except Exception:
+            return "down"
+
+class DeviceListInventoryView(DeviceListView):
+    template_name = 'Devices/device_inventory.html'
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+
+        apparati = Apparato.with_configuration_state().order_by("device_name")
+
+        formset_data = []
+        for device in apparati:
+            formset_data.append({
+                'id': device.id,
+                'device_name': device.device_name,
+                'ip_address': device.ip_address,
+                'device_type': device.device_type,
+                'protocol': device.protocol,
+                'configuration_state': device.configuration_state,
+            })
+        context['devices'] = formset_data 
+        return context

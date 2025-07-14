@@ -74,10 +74,22 @@ class InterfaceForm(forms.ModelForm):
 
 
 class ApparatoUpdateForm(forms.ModelForm):
+    ssh_password = forms.CharField(
+        widget=forms.PasswordInput(render_value=True,         
+            attrs={'placeholder': 'Leave blank to keep current password'}),
+        required=False,
+        label="SSH Password", 
+    )
+    
+    enable_password = forms.CharField(
+        widget=forms.PasswordInput(render_value=True),
+        required=False,
+        label="Enable Password", 
+        help_text="Leave blank to keep current password"
+    )
     class Meta:
         model = Apparato
-        fields = '__all__'  # Allow editing all fields by default
-
+        exclude = ['datapath_id']
     def __init__(self, *args, **kwargs):
         self.has_interfaces = kwargs.pop('has_interfaces', False)
         super().__init__(*args, **kwargs)

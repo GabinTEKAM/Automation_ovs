@@ -46,4 +46,13 @@ def  get_devices_params(nodes, ip):
                     "datapath_id":node_id.split(sep=":")[1],
                     "Interfaces":Interfaces
                 }
-    return None
+    return None 
+
+def get_device_status(nodes, ip):
+    for node in nodes.get('nodes', {}).get('node', []):
+        if node.get('flow-node-inventory:ip-address') == ip:
+            for connector in node.get('node-connector', []):
+                state = connector.get('flow-node-inventory:state')
+                if state and state.get("live"):
+                    return "up"  # Return as soon as we find a live connector
+    return "down"

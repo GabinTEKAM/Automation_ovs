@@ -192,6 +192,30 @@ class NetworkDevice:
             self._send_commands(commands)
         except Exception as e:
             print(f"VLAN deletion failed: {str(e)}")
+            raise 
+    
+    def assign_interf_vlan_access(self, mapping_list):
+        """ Assign VLANs to multiple interfaces based on a mapping dictionary.  
+        :param mapping_dict: Dict[str, int] - Keys are interface names, values are VLAN IDs
+        """
+        context = {
+            'interface_vlan_mapping': {
+                "interface_name": interface,
+                "vlan_id": vlan_id}
+                for interface, vlan_id in mapping_list
+            }
+        
+        try:
+            
+            commands = self.template_loader.render(
+                self.device_type,
+                'assign_vlan_access',
+                context
+            )
+            self._send_commands(commands)
+        except Exception as e:
+            for interface, vlan_id in mapping_list:
+                print(f"Failed to assign VLAN {vlan_id} to {interface}: {str(e)}")
             raise
     
     @staticmethod
@@ -238,3 +262,4 @@ device_params = {
         "password": "gabino",
         "secret": "gabino"
     }
+

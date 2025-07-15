@@ -1,0 +1,237 @@
+from django.views.generic import TemplateView
+from django.views import View
+from django.http import JsonResponse
+from django.shortcuts import render
+from django.core.exceptions import ValidationError
+from netmiko import ConnectHandler
+
+from Devices.Devices_connect import NetworkDevice 
+from .models import Apparato, Interfacce, VLAN
+import json
+import csv
+from io import StringIO
+import re 
+
+
+class InterfaceManagerView(TemplateView):
+    """Main interface configuration dashboard"""
+    template_name = 'Devices/interfaces_manager.html'
+    
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['devices'] = Apparato.objects.all().order_by('device_name')
+        return context
+
+class DeviceConfigAPI(View):
+    """Handles device configuration data"""
+    
+    def get(self, request):
+        """Get all configuration data for selected device"""
+        device_id = request.GET.get('device_id')
+        print(f"Fetching configuration for device ID: {device_id}")
+        if not device_id:
+            return JsonResponse({'error': 'Device ID required'}, status=400)
+        
+        try:
+            device = Apparato.objects.get(id=device_id)
+            
+            # Get all interfaces with their current configuration
+            interfaces = Interfacce.objects.filter(device=device, is_isolated=False).values('id', 'device', 'interface_name', 'vlan',  'mode')
+            # Get available VLANs for dropdown
+            vlans = VLAN.objects.filter(device=device).values('id', 'vlan_number')
+            return JsonResponse({
+                'status': 'success',
+                'interfaces': list(interfaces),
+                'vlans': {str(vlan['id']): vlan['vlan_number'] for vlan in vlans}
+            })
+            
+        except Exception as e:
+            print(f"Error fetching device config: {str(e)}")
+            return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
+
+    def post(self, request):
+        """Apply configuration to device"""
+
+        try:
+            # Update database with new configuration
+            config = json.loads(request.body)
+            for interface in config['interfaces']:
+                Interfacce.objects.filter(
+                    id=interface['id']
+                ).update(
+                    vlan_id=interface['vlan'],
+                    mode=interface['mode']
+                )
+            
+            device = Apparato.objects.get(id=config['device_id']) 
+            access_interfaces, trunk_interfaces = [], []
+            for interface in config['interfaces']:
+                if interface['mode'] == 'access':
+                    access_interfaces.append({
+                        'interface_name': interface['interface_name'],
+                        'vlan_id': interface['vlan']
+                    })
+                elif interface['mode'] == 'trunk':
+                    trunk_interfaces.append({
+                        'interface_name': interface['interface_name'],
+                        'vlan_id': interface['vlan']
+                    })
+            # Connect to device and apply configuration
+            netmiko_params = { 
+                'device_type': device.device_type,
+                'host': device.ip_address,
+                'username': device.ssh_username,
+                'password': device.decrypted_ssh_password,
+                'secret': device.decrypted_enable_password,
+            }
+            connection = NetworkDevice(netmiko_params)
+            connection.assign_interf_vlan_access(access_interfaces)
+
+            return JsonResponse({
+                'status':"success"
+            })
+            
+        except Exception as e:
+            print(f"Error applying configuration: {str(e)}")
+            return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
+
+class InterfaceCSVImportView(View):
+    """Handles CSV file processing"""
+    
+    def post(self, request):
+        try:
+            device_id = request.POST.get('device_id')
+            if not device_id:
+                return JsonResponse({'status': 'error', 'message': 'Device ID required'}, status=400)
+
+            # Get all device interfaces
+            interfaces = list(Interfacce.objects.filter(device_id=device_id)
+                            .values('id', 'interface_name'))
+            
+            # Get all VLANs as {vlan_number: {vlan_data}}
+            vlans = {
+                str(v.vlan_number): {
+                    'id': v.id,
+                    'number': v.vlan_number,
+                   
+                }
+                for v in VLAN.objects.filter(device_id=device_id)
+            }
+
+            results = []
+            csv_file = request.FILES['csv_file']
+            reader = csv.reader(StringIO(csv_file.read().decode('utf-8')))
+            
+            for row_num, row in enumerate(reader, 1):
+                if len(row) < 3:
+                    continue  # Skip incomplete rows
+                
+                try:
+                    interface, vlan_input, mode = row[0], str(row[1]).strip(), row[2].strip()
+                    
+                    # Normalize the row data
+                    normalized = self._normalize_row(interface,mode)
+                    if not normalized['interface'] or not normalized['mode']:
+                        raise ValueError("Invalid interface or mode format")
+                    
+                    # Find matching interface
+                    matched_intf = self._match_interface(normalized['interface'], interfaces)
+                    
+                    # Prepare VLAN info
+                    vlan_info = vlans.get(vlan_input)
+                    vlan_valid = vlan_info is not None
+                    
+                    results.append({
+                        'row_num': row_num,
+                        'raw_interface': interface,
+                        'vlan': {
+                            'input': vlan_input,
+                            'valid': vlan_valid,
+                            'display_value': vlan_info['number'] if vlan_valid else vlan_input,
+                            'id': vlan_info['id'] if vlan_valid else None
+                        },
+                        'mode': normalized['mode'],
+                        'interface_match': matched_intf,
+                        'valid': all([matched_intf, vlan_valid, normalized['mode']])
+                    })
+                    
+                except Exception as e:
+                    results.append({
+                        'row_num': row_num,
+                        'error': str(e),
+                        'raw_data': row
+                    })
+            return JsonResponse({
+                'status': 'success',
+                'results': results,
+                'stats': {
+                    'total_rows': len(results),
+                    'valid_rows': sum(1 for r in results if r.get('valid', False))
+                }
+            })
+            
+        except Exception as e:
+            return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
+
+    
+    def _normalize_row(self, interface, mode):
+        """
+        Normalize the interface string into:
+        - Lowercased format
+        - Prefix (letters before first digit)
+        - Numbers (digits/slashes)
+        
+        Example:
+        'Gi0/1'       → 'gi0/1'
+        'Gig1/0/0'    → 'gig1/0/0'
+        '0/0/1'       → '0/0/1' (no prefix)
+        """
+        interface = interface.strip().lower()
+
+        # Match pattern: optional letters + digits/slashes
+        match = re.match(r'^([a-z]*)(\d+(?:/\d+)*)$', interface)
+        if not match:
+            return {'interface': None, 'mode': None}
+
+        prefix = match.group(1) or ''
+        numbers = match.group(2)
+
+        # Construct normalized form (just lowercase version)
+        normalized_interface = f"{prefix}{numbers}"
+
+        # Normalize mode
+        mode_map = {
+            'a': 'access', 'ac': 'access', 'acc': 'access', 'access': 'access',
+            't': 'trunk', 'tr': 'trunk', 'tru': 'trunk', 'trunk': 'trunk'
+        }
+        normalized_mode = mode_map.get(mode.lower().strip(), None)
+
+        return {
+            'interface': normalized_interface,
+            'mode': normalized_mode
+        }
+    def _match_interface(self, normalized_name, interfaces):
+        """
+        Match normalized interface name dynamically using:
+        - Start-with prefix slice from the short name
+        - End-with check for numeric parts
+        """
+        normalized_name = normalized_name.lower().strip()
+
+        # Split the normalized_name into prefix and number part
+        prefix_match = re.match(r'^([a-z]+)?(\d+(?:/\d+)*)$', normalized_name)
+        if not prefix_match:
+            return None
+
+        short_prefix = prefix_match.group(1) or ''
+        short_numbers = prefix_match.group(2)
+
+        for intf in interfaces:
+            full_name = intf['interface_name'].strip().lower()
+
+            if full_name.startswith(short_prefix) and full_name.endswith(short_numbers):
+                return intf
+
+        return None
+
+

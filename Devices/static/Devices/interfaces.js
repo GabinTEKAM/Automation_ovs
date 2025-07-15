@@ -1,0 +1,343 @@
+
+document.addEventListener('DOMContentLoaded', function() {
+    // Initialize components
+    const deviceSelect = document.getElementById('deviceSelect');
+    const csvImportForm = document.getElementById('csvImportForm');
+    const interfaceConfigCard = document.getElementById('interfaceConfigCard');
+    const interfaceTableBody = document.getElementById('interfaceTableBody');
+    const applyConfigBtn = document.getElementById('applyConfigBtn');
+    const csvPreviewModal = new bootstrap.Modal('#csvPreviewModal');
+    const statusToast = new bootstrap.Toast('#statusToast');
+    const loadingOverlay = document.getElementById('loadingOverlay');
+
+    // Application state
+    const state = {
+        currentDevice: null,
+        interfaces: [],
+        vlans: {},
+        csvData: []
+    };
+
+    // Event listeners
+    deviceSelect.addEventListener('change', loadDeviceInterfaces);
+    csvImportForm.addEventListener('submit', handleCsvImport);
+    applyConfigBtn.addEventListener('click', applyConfiguration);
+    document.getElementById('applyCsvBtn').addEventListener('click', applyValidCsvEntries);
+    document.getElementById('resetConfigBtn').addEventListener('click', resetInterfaceConfig);
+
+
+    // Main functions
+    async function loadDeviceInterfaces() {
+        state.currentDevice = deviceSelect.value;
+        if (!state.currentDevice) {
+            interfaceConfigCard.style.display = 'none';
+            return;
+        }
+
+        try {
+            showLoading();
+            const response = await fetch(`/api/device-config-api/?device_id=${state.currentDevice}`);
+            const data = await response.json();
+            
+            if (data.status === 'success') {
+                state.interfaces = data.interfaces;
+                state.vlans = data.vlans;
+                renderInterfaceTable();
+                interfaceConfigCard.style.display = 'block';
+            } else {
+                showToast(data.message || 'Failed to load device data', 'danger');
+            }
+        } catch (error) {
+            showToast(`Network error: ${error.message}`, 'danger');
+        } finally {
+            hideLoading();
+        }
+    }
+
+    function renderInterfaceTable() {
+        interfaceTableBody.innerHTML = state.interfaces.map(intf =>{ 
+            // Find current VLAN selection
+            const currentVlan = intf.vlan ? String(intf.vlan) : '';
+            return( 
+            `<tr data-interface-id="${intf.id}">
+                <td>${intf.interface_name}</td>
+                <td>
+                    <select class="form-select vlan-select">
+                        <option value="">-- Select VLAN --</option>
+                        ${Object.entries(state.vlans).map(([key, value]) => `
+                            <option value="${key}" 
+                                ${currentVlan === String(key) ? 'selected' : ''}>
+                                    ${value}
+                            </option>
+                        `).join('')}
+                    </select>
+                </td>
+                <td>
+                    <select class="form-select mode-select">
+                        <option value="">-- Select Mode --</option>
+                        <option value="access" ${intf.mode === 'access' ? 'selected' : ''} ${'selected'}>Access</option>
+                        <option value="trunk" ${intf.mode === 'trunk' ? 'selected' : ''}>Trunk</option>
+                    </select>
+                </td>
+                <td class="status-cell">
+                    ${intf.vlan && intf.mode ? 
+                        `<span class="badge bg-success">${intf.mode} (VLAN ${state.vlans[intf.vlan]})</span>` : 
+                        '<span class="badge bg-secondary">Not configured</span>'}
+                </td>
+            </tr>`)
+    }).join('');
+
+        // Add event listeners for real-time updates
+        document.querySelectorAll('.vlan-select, .mode-select').forEach(select => {
+            select.addEventListener('change', updateRowStatus);
+        });
+    }   
+
+
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+
+    function updateRowStatus(event) {
+        const row = event.target.closest('tr');
+        const vlanSelect = row.querySelector('.vlan-select');
+        const modeSelect = row.querySelector('.mode-select');
+        
+        if (vlanSelect.value && modeSelect.value) {
+            row.querySelector('.status-cell').innerHTML = `
+                <span class="badge bg-info">
+                    <i class="fas fa-pencil-alt"></i> Pending
+                </span>
+                <div class="small text-muted">${modeSelect.value} - VLAN ${vlanSelect.options[vlanSelect.selectedIndex].text}</div>
+            `;
+        } else {
+            row.querySelector('.status-cell').innerHTML = `
+                <span class="badge bg-warning">
+                    <i class="fas fa-exclamation-triangle"></i> Incomplete
+                </span>
+            `;
+        }
+    }
+
+    async function handleCsvImport(event) {
+        event.preventDefault();
+        
+        if (!state.currentDevice) {
+            showToast('Please select a device first', 'warning');
+            return;
+        }
+
+        const csvFile = document.getElementById('csvFile').files[0];
+        if (!csvFile) {
+            showToast('Please select a CSV file', 'warning');
+            return;
+        }
+
+        try {
+            showLoading();
+            const formData = new FormData();
+            formData.append('device_id', state.currentDevice);
+            formData.append('csv_file', csvFile);
+
+            const response = await fetch('/api/csv-import/', {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-CSRFToken': getCookie('csrftoken')
+                }
+            });
+
+            const data = await response.json();
+            if (data.status === 'success') {
+                state.csvData = data.results;
+                showCsvPreview();
+            } else {
+                showToast(data.message || 'Error processing CSV', 'danger');
+            }
+        } catch (error) {
+            showToast(`CSV import failed: ${error.message}`, 'danger');
+        } finally {
+            hideLoading();
+        }
+    } 
+
+    function showCsvPreview() {
+        const previewBody = document.getElementById('csvPreviewBody');
+        
+        previewBody.innerHTML = state.csvData.map(item => {
+            // Skip error rows (they'll be handled separately)
+            if (item.error) {
+                return `
+                <tr class="table-danger">
+                    <td colspan="5">
+                        <i class="fas fa-exclamation-triangle"></i> 
+                        Error in row ${item.row_num}: ${item.error}
+                        <pre>${JSON.stringify(item.raw_data, null, 2)}</pre>
+                    </td>
+                </tr>`;
+            }
+
+            // Build interface display
+            const intfDisplay = item.interface_match ? 
+                `${item.interface_match.interface_name} ✅` : 
+                'No match ❌';
+            
+            // Build VLAN display
+            const vlanDisplay = item.vlan.valid ? 
+                `${item.vlan.display_value} ✅` : 
+                `${item.vlan.input} ❌ (Invalid VLAN)`;
+            
+            // Build mode display
+            const modeDisplay = item.mode ? 
+                `${item.mode} ✅` : 
+                'Invalid ❌';
+            
+            return `
+            <tr class="${item.valid ? '' : 'table-warning'}">
+                <td>${item.raw_interface}</td>
+                <td>${intfDisplay}</td>
+                <td class="${item.vlan.valid ? '' : 'text-danger'}">
+                    ${vlanDisplay}
+                </td>
+                <td class="${item.mode ? '' : 'text-danger'}">
+                    ${modeDisplay}
+                </td>
+                <td>
+                    ${item.valid ? 
+                        '<span class="badge bg-success">Valid</span>' : 
+                        '<span class="badge bg-danger">Invalid</span>'}
+                </td>
+            </tr>`;
+        }).join('');
+
+        // Show the modal
+        new bootstrap.Modal(document.getElementById('csvPreviewModal')).show();
+    }
+
+
+    function applyValidCsvEntries() {
+        const validEntries = state.csvData.filter(item => 
+            item.valid && 
+            item.interface_match && 
+            item.interface_match.id
+        );
+        
+        if (validEntries.length === 0) {
+            showToast('No valid entries to apply', 'warning');
+            return;
+        }
+
+        validEntries.forEach(item => {
+            const row = document.querySelector(`tr[data-interface-id="${item.interface_match.id}"]`);
+            if (row) {
+                const vlanSelect = row.querySelector('.vlan-select');
+                const modeSelect = row.querySelector('.mode-select');
+                
+                if (vlanSelect && modeSelect) {
+                    vlanSelect.value = item.vlan.id;  // Using the VLAN ID for the select
+                    modeSelect.value = item.mode;
+                    
+                    // Update status display
+                    row.querySelector('.status-cell').innerHTML = `
+                        <span class="badge bg-info">
+                            <i class="fas fa-pencil-alt"></i> ${item.mode} (VLAN ${item.vlan.display_value})
+                        </span>
+                    `;
+                }
+            }
+        });
+
+        showToast(`Applied ${validEntries.length} configurations`, 'success');
+        bootstrap.Modal.getInstance('#csvPreviewModal').hide();
+    }
+
+    async function applyConfiguration() {
+        if (!confirm('Are you sure you want to apply this configuration to the device?')) {
+            return;
+        }
+
+        const config = {
+            device_id: state.currentDevice,
+            interfaces: Array.from(document.querySelectorAll('#interfaceTableBody tr'))
+                .map(row => ({
+                    id: row.dataset.interfaceId,
+                    interface_name: row.cells[0].textContent,
+                    vlan: row.querySelector('.vlan-select').value,
+                    mode: row.querySelector('.mode-select').value
+                }))
+                .filter(i => i.vlan && i.mode)
+        };
+
+        if (config.interfaces.length === 0) {
+            showToast('No valid configurations to apply', 'warning');
+            return;
+        }
+
+        try {
+            showLoading();
+            const response = await fetch('/api/device-config-api/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken')
+                },
+                body: JSON.stringify(config)
+            });
+
+            const result = await response.json();
+            if (result.status === 'success') {
+                showToast('Configuration applied successfully!', 'success');
+                // Reload interfaces to show current state
+                loadDeviceInterfaces();
+            } else {
+                showToast(`Configuration failed: ${result.message}`, 'danger');
+            }
+        } catch (error) {
+            showToast(`Network error: ${error.message}`, 'danger');
+        } finally {
+            hideLoading();
+        }
+    }
+
+    function resetInterfaceConfig() {
+        if (confirm("Discard all unsaved changes?")) {
+            loadDeviceInterfaces(); // Reload from server
+            showToast("Configuration reset", "info");
+        }
+    }
+
+    // Utility functions
+    function showToast(message, type = 'info') {
+        const toast = document.getElementById('statusToast');
+        const toastBody = toast.querySelector('.toast-body');
+        
+        // Set toast color
+        toast.className = 'toast';
+        toast.classList.add(`bg-${type}`);
+        
+        toastBody.textContent = message;
+        statusToast.show();
+    }
+
+    function showLoading() {
+        loadingOverlay.style.display = 'flex';
+    }
+
+    function hideLoading() {
+        loadingOverlay.style.display = 'none';
+    }
+
+});
+
+

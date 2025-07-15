@@ -1,0 +1,6 @@
+{% for mapping in interface_vlan_mapping %}
+interface {{ mapping.interface_name }}
+switchport mode access
+switchport access vlan {{ mapping.vlan_id }}
+no shutdown
+{% endfor %}

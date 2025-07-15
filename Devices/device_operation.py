@@ -16,7 +16,7 @@ from Devices.Devices_connect import NetworkDevice
 from Devices.flows_utils import get_device_status, get_nodes  
 from .device_registrations_utils import process_openflow_devices,  process_ssh_devices  
 from .forms import ApparatoForm, ApparatoUpdateForm
-from .models import  Apparato, Interfacce 
+from .models import  * 
 
 class DeviceRegistrationView(View):
     template_name = 'Devices/device_registration.html'
@@ -41,7 +41,10 @@ class DeviceRegistrationView(View):
                     openflow_devices, ssh_devices = [
                         [d.id for d in devices if d.protocol == proto] 
                         for proto in ('OpenFlow', 'SSH')
-                    ]
+                    ] 
+                    VLAN.objects.bulk_create(
+                        [VLAN(device=device, vlan_number=4094, vlan_description="security") for device in devices]
+                    )
 
                     # Initialize session state
                     request.session['processing_state'] = {

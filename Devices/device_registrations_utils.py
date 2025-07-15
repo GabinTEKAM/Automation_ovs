@@ -1,6 +1,6 @@
 from django.db import transaction
 from django.contrib import messages
-from .models import Apparato, Interfacce
+from .models import VLAN, Apparato, Interfacce
 from .Devices_connect import NetworkDevice
 from .flows_utils import  *
 
@@ -19,7 +19,19 @@ def process_ssh_devices(request):
             request.session.modified = True
             
             try:
-                device = Apparato.objects.get(id=device_id)
+                device = Apparato.objects.get(id=device_id) 
+                vlan = VLAN.objects.get(vlan_description = "security",device=device )
+                # Prepare device parameters
+                device_params = {
+                    "host": device.ip_address,
+                    "device_type": device.device_type,
+                    "username": device.ssh_username,
+                    "password": device.decrypted_ssh_password,
+                    "secret": device.decrypted_enable_password,
+                }
+                netdev = NetworkDevice(device_params)   
+                netdev.create_vlan([{"vlan_id": vlan.vlan_number, "vlan_name": vlan.vlan_description}])
+                # Collect interfaces for the device
                 success, result = collect_interfaces(request, device)
                 if success:
                     ssh_state['completed'].append({

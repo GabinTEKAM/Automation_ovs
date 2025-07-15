@@ -252,3 +252,52 @@ class InterfaceCSVImportView(View):
         return None
 
 
+class InterfaceDiscoveryView(View):
+    """Discover interfaces for a device"""
+    
+    def get(self, request):
+        device_id = request.GET.get('device_id')
+        if not device_id:
+            return JsonResponse({'status': 'error', 'message': 'Device ID required'}, status=400)
+
+        try:
+            device = Apparato.objects.get(id=device_id) 
+            if  device.protocol != "SSH":
+                return JsonResponse({'status': 'error', 'message': 'Only SSH devices supported'}, status=400)
+            
+            else:
+                collect_interfaces = collect_interfaces(request, device)
+                if not collect_interfaces[0]:
+                    return JsonResponse({'status': 'error', 'message': collect_interfaces[1]}, status=400)
+                
+                netdev = NetworkDevice({
+                'device_type': device.device_type,
+                'host': device.ip_address,
+                'username': device.ssh_username,
+                'password': device.decrypted_ssh_password,
+                'secret': device.decrypted_enable_password,
+            })
+            interfaces = netdev.interface_discovery()
+            
+            # Save interfaces to the database
+            Interfacce.objects.bulk_create([
+                Interfacce(device=device, interface_name=name, vlan=None)
+                for name in interfaces
+            ])
+            vlan = VLAN.objects.get(vlan_description = "security",device=device )
+            # Prepare device parameters
+            device_params = {
+                "host": device.ip_address,
+                "device_type": device.device_type,
+                "username": device.ssh_username,
+                "password": device.decrypted_ssh_password,
+                "secret": device.decrypted_enable_password,
+            }
+            netdev = NetworkDevice(device_params)   
+            netdev.create_vlan([{"vlan_id": vlan.vlan_number, "vlan_name": vlan.vlan_description}])
+
+            
+            return JsonResponse({'status': 'success', 'interfaces': interfaces})
+            
+        except Exception as e:
+            return JsonResponse({'status': 'error', 'message': str(e)}, status=400)

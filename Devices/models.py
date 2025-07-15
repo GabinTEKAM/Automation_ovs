@@ -1,5 +1,5 @@
 from django.db import models
-from django.db.models import Count, Q, Case, When, Value, CharField
+from django.db.models import Count, Q, Case, When, Value, CharField, Exists, OuterRef
 from django.core.exceptions import ValidationError
 from django.conf import settings
 from django.utils import timezone
@@ -100,13 +100,48 @@ class Apparato(models.Model):
         - 'Not configured'
         - 'Configured'
         """
+        # return Apparato.objects.annotate(
+        #     interface_count=Count('interfaces', distinct=True),
+        #     vlan_count=Count('interfaces__vlan', filter=Q(interfaces__vlan__isnull=False), distinct=True),
+        #     configuration_state=Case(
+        #         When(interface_count=0, then=Value("No interfaces discovered")),
+        #         When(Q(interface_count__gt=0) & Q(vlan_count=0), then=Value("Not configured")),
+        #         When(Q(vlan_count__gt=0), then=Value("Configured")),
+        #         default=Value("Unknown"),
+        #         output_field=CharField()
+        #     )
+        # )
+        # Subquery: does at least one interface on this device have a VLAN that belongs to the same device?
+        has_valid_vlan_assignment = Exists(
+            Interfacce.objects.filter(
+                device=OuterRef('pk'),
+                vlan__device=OuterRef('pk'),
+                vlan__isnull=False
+            )
+        ) 
         return Apparato.objects.annotate(
             interface_count=Count('interfaces', distinct=True),
-            vlan_count=Count('interfaces__vlan', filter=Q(interfaces__vlan__isnull=False), distinct=True),
+            vlan_count=Count('vlans', distinct=True),  # Only VLANs *defined* on this device
+            valid_vlan=has_valid_vlan_assignment,
             configuration_state=Case(
+                When(
+                    Q(interface_count__gt=0) &
+                    Q(vlan_count__gte=2) &
+                    Q(valid_vlan=False),
+                    then=Value("Partial Config")
+                ),
                 When(interface_count=0, then=Value("No interfaces discovered")),
-                When(Q(interface_count__gt=0) & Q(vlan_count=0), then=Value("Not configured")),
-                When(Q(vlan_count__gt=0), then=Value("Configured")),
+                When(
+                    Q(interface_count__gt=0) &
+                    (Q(vlan_count__lt=2) | Q(valid_vlan=False)),
+                    then=Value("Not configured")
+                ),
+                When(
+                    Q(interface_count__gt=0) &
+                    Q(vlan_count__gte=2) &
+                    Q(valid_vlan=True),
+                    then=Value("Configured")
+                ),
                 default=Value("Unknown"),
                 output_field=CharField()
             )

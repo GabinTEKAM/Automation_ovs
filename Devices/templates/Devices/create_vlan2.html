@@ -1,0 +1,567 @@
+{% extends "index.html" %}
+{% load static %}
+
+{% block extra_head %}
+<link href="{% static 'devices/interfaces.css' %}" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+    /* Styles spécifiques à la page VLAN */
+    .vlan-container {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 20px;
+    }
+    .vlan-table {
+        width: 100%;
+    }
+    .vlan-table th {
+        white-space: nowrap;
+        background-color: #f8f9fa;
+    }
+    .vlan-table td, .vlan-table th {
+        padding: 12px;
+        vertical-align: middle;
+    }
+    .deleted-row {
+        display: none;
+    }
+    .text-muted {
+        opacity: 0.7;
+    }
+    .required-field::after {
+        content: " *";
+        color: #dc3545;
+    }
+    .invalid-feedback {
+        display: block;
+        color: #dc3545;
+        font-size: 0.875em;
+    }
+    .table-warning {
+        background-color: rgba(255, 193, 7, 0.1);
+    }
+    #csvPreviewModal .invalid-row {
+        background-color: rgba(220, 53, 69, 0.1);
+    }
+    .spinner-border {
+        width: 1.5rem;
+        height: 1.5rem;
+        border-width: 0.2em;
+    }
+    .device-down-card {
+        max-width: 600px;
+        margin: 0 auto;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="vlan-container">
+    <!-- Sélection du périphérique -->
+    {% if show_device_select %}
+    <div class="card mb-4">
+        <div class="card-header bg-light">
+            <h5 class="mb-0"><i class="fas fa-server me-2"></i>Sélection du périphérique</h5>
+        </div>
+        <div class="card-body">
+            <form method="get" id="deviceSelectForm" class="row g-3 align-items-center">
+                <div class="col-md-12">
+                    <select name="device" class="form-select" id="deviceSelect" required>
+                        <option value="">-- Sélectionnez un périphérique --</option>
+                        {% for device in devices %}
+                        <option value="{{ device.id }}" {% if device.id == selected_device.id %}selected{% endif %}>
+                            {{ device.device_name }} ({{ device.ip_address }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-12 text-center mt-3" id="statusLoading" style="display: none;">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <span class="ms-2">Vérification de l'état du périphérique...</span>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% else %}
+    <!-- Show device info when coming from inventory -->
+    <div class="alert alert-info mb-4">
+        <i class="fas fa-network-wired me-2"></i>
+        Configuration des VLANs pour: <strong>{{ selected_device.device_name }}</strong> ({{ selected_device.ip_address }})
+    </div>
+    {% endif %}
+
+    <!-- Device Down Warning -->
+    <div id="deviceDownWarning" class="card device-down-card mb-4" style="display: none;">
+        <div class="card-header bg-danger text-white">
+            <h5 class="mb-0"><i class="fas fa-exclamation-triangle me-2"></i>Périphérique indisponible</h5>
+        </div>
+        <div class="card-body text-center">
+            <i class="fas fa-server fa-4x text-danger mb-3"></i>
+            <p class="lead">Le périphérique sélectionné est actuellement hors ligne.</p>
+            <p>Impossible de configurer les VLANs sur un périphérique indisponible.</p>
+            <p>Veuillez vérifier la connectivité du périphérique et réessayer.</p>
+        </div>
+    </div>
+
+    <!-- VLAN Configuration (initially hidden) -->
+    <div id="vlanConfiguration" {% if not selected_device %}style="display: none;"{% endif %}>
+        <!-- Gestion des VLANs -->
+        <div class="card">
+            <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="fas fa-network-wired me-2"></i>Configuration des VLANs</h5>
+                <div>
+                    <button type="button" class="btn btn-secondary me-2" id="addVlanBtn">
+                        <i class="fas fa-plus me-2"></i>Ajouter VLAN
+                    </button>
+                    <button type="submit" form="vlanForm" class="btn btn-success">
+                        <i class="fas fa-save me-2"></i>Enregistrer
+                    </button>
+                </div>
+            </div>
+            
+            <div class="card-body">
+                <!-- Import CSV -->
+                <div class="mb-4 p-3 border rounded bg-light">
+                    <form id="csvImportForm" enctype="multipart/form-data" class="row g-3 align-items-center">
+                        <div class="col-md-8">
+                            <input type="file" class="form-control" id="csvFile" accept=".csv" required>
+                        </div>
+                        <div class="col-md-4">
+                            <button type="submit" class="btn btn-primary w-100">
+                                <i class="fas fa-file-import me-2"></i>Importer CSV
+                            </button>
+                        </div>
+                        <div class="col-12">
+                            <small class="text-muted">
+                                Format CSV requis : vlan_number,vlan_description (Téléchargez <a href="{% static 'Devices/vlan_template.csv' %}">le modèle</a>)
+                            </small>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Formulaire principal -->
+                <form method="post" id="vlanForm">
+                    {% csrf_token %}
+                    {{ formset.management_form }}
+                    
+                    <div class="table-responsive">
+                        <table class="table table-hover vlan-table">
+                            <thead>
+                                <tr>
+                                    <th class="required-field">Numéro VLAN</th>
+                                    <th>Description</th>
+                                    <th width="120">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="vlanFormsContainer">
+                                {% for form in formset %}
+                                <tr class="vlan-form-row {% if form.DELETE.value %}deleted-row{% endif %} {% if form.errors %}table-warning{% endif %}" 
+                                    data-form-id="{{ form.prefix }}">
+                                    <td>
+                                        {{ form.vlan_number }}
+                                        {{ form.vlan_number.errors }}
+                                        
+                                    </td>
+                                    <td>
+                                        {{ form.vlan_description }}
+                                        {{ form.vlan_description.errors }}
+                                    </td>
+                                    <td class="text-center">
+                                    <div class="d-none">
+                                            {{ form.id }}
+                                            {{ form.DELETE }} 
+                                        </div>
+                                        <button type="button" class="btn btn-sm btn-danger remove-vlan-btn" {% if formset.total_form_count == 1 %}disabled title="Vous ne pouvez pas supprimer le dernier VLAN"{% endif %}>
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal d'aperçu CSV -->
+<div class="modal fade" id="csvPreviewModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-light">
+                <h5 class="modal-title"><i class="fas fa-eye me-2"></i>Aperçu de l'import CSV</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle me-2"></i>Les lignes invalides ne seront pas importées
+                </div>
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Numéro VLAN</th>
+                            <th>Description</th>
+                            <th>Statut</th>
+                        </tr>
+                    </thead>
+                    <tbody id="csvPreviewBody"></tbody>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="fas fa-times me-2"></i>Annuler
+                </button>
+                <button type="button" class="btn btn-primary" id="confirmImportBtn">
+                    <i class="fas fa-check me-2"></i>Importer les valides
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Notifications Toast -->
+<div class="position-fixed bottom-0 end-0 p-3" style="z-index: 11">
+    <div id="statusToast" class="toast" role="alert">
+        <div class="toast-header">
+            <strong class="me-auto">Notification</strong>
+            <button type="button" class="btn-close" data-bs-dismiss="toast"></button>
+        </div>
+        <div class="toast-body"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    
+    const formsContainer = document.getElementById('vlanFormsContainer');
+    const addBtn = document.getElementById('addVlanBtn');
+    const totalForms = document.getElementById('id_form-TOTAL_FORMS');
+    const csvForm = document.getElementById('csvImportForm');
+    const deviceSelect = document.getElementById('deviceSelect');
+    const toastEl = document.getElementById('statusToast');
+    const toastBody = toastEl.querySelector('.toast-body');
+    const statusLoading = document.getElementById('statusLoading');
+    const vlanConfiguration = document.getElementById('vlanConfiguration');
+    const deviceDownWarning = document.getElementById('deviceDownWarning');
+    let toastInstance = new bootstrap.Toast(toastEl);
+
+    function getVisibleRows() {
+        return Array.from(document.querySelectorAll('.vlan-form-row:not(.deleted-row)'));
+    }
+
+    function initializeForms() {
+        document.querySelectorAll('.vlan-form-row').forEach(row => {
+            const deleteInput = row.querySelector('input[name*="-DELETE"]');
+            const removeBtn = row.querySelector('.remove-vlan-btn');
+            if (deleteInput && deleteInput.checked) {
+                row.classList.add('deleted-row');
+            }
+            if (getVisibleRows().length <= 1) {
+                removeBtn.disabled = true;
+            }
+        });
+    }
+
+    function finalizeDeletedRows() {
+        document.querySelectorAll('.vlan-form-row').forEach(row => {
+            const deleteInput = row.querySelector('input[name*="-DELETE"]');
+            if (deleteInput && deleteInput.checked) {
+                row.classList.add('deleted-row');
+                row.querySelectorAll('input, select, textarea').forEach(input => {
+                    if (input !== deleteInput) {
+                        input.removeAttribute('required');
+                        input.disabled = true;
+                    }
+                });
+            }
+        });
+    }
+
+    function showToast(message, type = 'info') {
+        toastEl.className = 'toast';
+        toastEl.classList.add(`bg-${type}`);
+        toastBody.textContent = message;
+        toastInstance.show();
+    }
+
+    {% comment %} function checkDeviceStatus(deviceId) {
+        if (!deviceId) {
+            vlanConfiguration.style.display = 'none';
+            deviceDownWarning.style.display = 'none';
+            return;
+        }
+
+        statusLoading.style.display = 'block';
+        vlanConfiguration.style.display = 'none';
+        deviceDownWarning.style.display = 'none';
+
+        fetch(`api/device-status/${deviceId}/`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'up') {
+                    vlanConfiguration.style.display = 'block';
+                    deviceDownWarning.style.display = 'none';
+                    // Submit the form to load the VLAN configuration
+                    document.getElementById('deviceSelectForm').submit();
+                } else {
+                    vlanConfiguration.style.display = 'none';
+                    deviceDownWarning.style.display = 'block';
+                    showToast('Le périphérique est hors ligne et ne peut pas être configuré', 'danger');
+                }
+            })
+            .catch(error => {
+                console.error('Error checking device status:', error);
+                showToast('Erreur lors de la vérification de l\'état du périphérique', 'danger');
+                vlanConfiguration.style.display = 'none';
+                deviceDownWarning.style.display = 'block';
+            })
+            .finally(() => {
+                statusLoading.style.display = 'none';
+            });
+    } {% endcomment %}
+    function getDeviceStatusUrl(deviceId) {
+        // Get the current path to determine the base URL
+        const currentPath = window.location.pathname;
+        
+        // If we're on /api/create-vlan/3/, we need to go up one level for the status check
+        if (currentPath.includes('/api/create-vlan/')) {
+            const baseUrl = currentPath.split('/api/create-vlan')[0];
+            return `${baseUrl}/api/device-status/${deviceId}`;
+        }
+        // Otherwise use the direct path
+        return `/api/device-status/${deviceId}`;
+    }
+    function checkDeviceStatus(deviceId) {
+        if (!deviceId) {
+            vlanConfiguration.style.display = 'none';
+            deviceDownWarning.style.display = 'none';
+            return;
+        }
+
+        statusLoading.style.display = 'block';
+        vlanConfiguration.style.display = 'none';
+        deviceDownWarning.style.display = 'none';
+
+        // Get the correct URL based on current path
+        const statusUrl = getDeviceStatusUrl(deviceId);
+
+        fetch(statusUrl)
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('Network response was not ok');
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (data[0].status === 'up') {
+                    vlanConfiguration.style.display = 'block';
+                    deviceDownWarning.style.display = 'none';
+                    
+                    // If we're in device selection mode, submit the form to load VLAN config
+                    if (document.getElementById('deviceSelectForm')) {
+                        document.getElementById('deviceSelectForm').submit();
+                    }
+                } else {
+                    console.warn(`Device ${deviceId} is down`);
+                    vlanConfiguration.style.display = 'none';
+                    deviceDownWarning.style.display = 'block';
+                    showToast('Le périphérique est hors ligne et ne peut pas être configuré', 'danger');
+                }
+            })
+            .catch(error => {
+                console.error('Error checking device status:', error);
+                showToast('Erreur lors de la vérification de l\'état du périphérique', 'danger');
+                vlanConfiguration.style.display = 'none';
+                deviceDownWarning.style.display = 'block';
+            })
+            .finally(() => {
+                statusLoading.style.display = 'none';
+            });
+    }
+
+    // Handle device selection change
+    if (deviceSelect) {
+        deviceSelect.addEventListener('change', function() {
+            checkDeviceStatus(this.value);
+        });
+    }
+
+    // Check status on page load if device is already selected
+    const initialDeviceId = {% if selected_device %}{{ selected_device.id }}{% else %}null{% endif %};
+    if (initialDeviceId) {
+        checkDeviceStatus(initialDeviceId);
+    }
+    // Handle device selection change
+    deviceSelect.addEventListener('change', function() {
+        checkDeviceStatus(this.value);
+    });
+
+    // Check status on page load if device is already selected
+    if (deviceSelect.value) {
+        checkDeviceStatus(deviceSelect.value);
+    }
+
+    addBtn.addEventListener('click', function() {
+        const formCount = parseInt(totalForms.value);
+        const newRow = document.querySelector('.vlan-form-row').cloneNode(true);
+        const newPrefix = formCount;
+
+        newRow.querySelectorAll('input').forEach(input => {
+            if (input.name) {
+                input.name = input.name.replace(/-\d+-/, `-${newPrefix}-`);
+                input.id = input.id.replace(/-\d+-/, `-${newPrefix}-`);
+                input.value = '';
+                input.disabled = false;
+                input.removeAttribute('required');
+                if (input.type === 'checkbox') input.checked = false;
+            }
+        });
+
+        newRow.classList.remove('table-warning', 'deleted-row');
+        newRow.setAttribute('data-form-id', `form-${newPrefix}`);
+        newRow.querySelectorAll('.errorlist').forEach(el => el.remove());
+
+        newRow.querySelector('.remove-vlan-btn').disabled = false;
+
+        formsContainer.appendChild(newRow);
+        totalForms.value = formCount + 1;
+
+        const visibleRows = getVisibleRows();
+        if (visibleRows.length > 1) {
+            visibleRows.forEach(row => {
+                row.querySelector('.remove-vlan-btn').disabled = false;
+            });
+        }
+    });
+
+    formsContainer.addEventListener('click', function(e) {
+        if (e.target.closest('.remove-vlan-btn')) {
+            const row = e.target.closest('.vlan-form-row');
+            const deleteInput = row.querySelector('input[name*="-DELETE"]');
+
+            if (deleteInput) {
+                deleteInput.checked = true;
+                finalizeDeletedRows();
+
+                const visibleRows = getVisibleRows();
+                if (visibleRows.length === 0) {
+                    addBtn.click();
+                    showToast('Cannot delete the last VLAN entry', 'warning');
+                }
+
+                if (visibleRows.length <= 1) {
+                    visibleRows.forEach(row => {
+                        row.querySelector('.remove-vlan-btn').disabled = true;
+                    });
+                }
+            }
+        }
+    });
+
+    csvForm.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const file = document.getElementById('csvFile').files[0];
+
+        if (!file) {
+            showToast('Please select a CSV file', 'warning');
+            return;
+        }
+
+        try {
+            const text = await file.text();
+            const lines = text.split(/\r?\n/).filter(line => line.trim());
+
+            if (lines.length < 2) {
+                showToast('CSV file is empty or invalid', 'warning');
+                return;
+            }
+
+            const devices = [];
+            const header = lines[0].toLowerCase().split(',');
+            const vlanNumberIndex = header.findIndex(h => h.includes('number'));
+            const descIndex = header.findIndex(h => h.includes('description'));
+
+            if (vlanNumberIndex === -1 || descIndex === -1) {
+                showToast('Invalid CSV format. Expected columns: vlan_number,description', 'danger');
+                return;
+            }
+
+            for (let i = 1; i < lines.length; i++) {
+                const values = lines[i].split(',');
+                if (values.length < 2) continue;
+
+                devices.push({
+                    vlan_number: values[vlanNumberIndex].trim(),
+                    vlan_description: values[descIndex].trim(),
+                    is_valid: /^\d+$/.test(values[vlanNumberIndex].trim())
+                });
+            }
+
+            showCsvPreview(devices);
+        } catch (error) {
+            showToast('Error processing CSV file', 'danger');
+            console.error(error);
+        }
+    });
+
+    function showCsvPreview(devices) {
+        const previewBody = document.getElementById('csvPreviewBody');
+        previewBody.innerHTML = '';
+
+        devices.forEach(device => {
+            const row = document.createElement('tr');
+            if (!device.is_valid) row.classList.add('table-warning');
+
+            row.innerHTML = `
+                <td>${device.vlan_number}</td>
+                <td>${device.vlan_description}</td>
+                <td>${device.is_valid ? '✅ Valid' : '⚠️ Invalid VLAN number'}</td>
+            `;
+            previewBody.appendChild(row);
+        });
+
+        new bootstrap.Modal(document.getElementById('csvPreviewModal')).show();
+    }
+
+    document.getElementById('confirmImportBtn').addEventListener('click', function() {
+        const modal = bootstrap.Modal.getInstance('#csvPreviewModal');
+        const previewRows = document.querySelectorAll('#csvPreviewBody tr');
+        let importedCount = 0;
+
+        previewRows.forEach(row => {
+            if (!row.classList.contains('table-warning')) {
+                const cells = row.querySelectorAll('td');
+                addBtn.click();
+
+                const newRow = document.querySelector('.vlan-form-row:last-child');
+                newRow.querySelector('input[name*="-vlan_number"]').value = cells[0].textContent;
+                newRow.querySelector('input[name*="-vlan_description"]').value = cells[1].textContent;
+                importedCount++;
+            }
+        });
+
+        modal.hide();
+        showToast(`Imported ${importedCount} VLAN(s)`, 'success');
+
+        const visibleRows = getVisibleRows();
+        if (visibleRows.length > 1) {
+            visibleRows.forEach(row => {
+                row.querySelector('.remove-vlan-btn').disabled = false;
+            });
+        }
+    });
+
+    // 🔁 Initialize on load
+    initializeForms();
+    finalizeDeletedRows();
+});
+</script>
+{% endblock %}

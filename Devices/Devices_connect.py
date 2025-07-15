@@ -53,7 +53,6 @@ class NetworkDevice:
             'secret': self.device_info['secret'],
             'timeout': 10
         }
-
         for attempt in range(max_retries):
             try:
                 self.connection = ConnectHandler(**netmiko_params)
@@ -104,7 +103,6 @@ class NetworkDevice:
         all_commands = []
 
         for vlan in vlan_list:
-            print(vlan)
             context = {
                 'vlan_id': vlan['vlan_id'],
                 'vlan_name': vlan['vlan_name'],

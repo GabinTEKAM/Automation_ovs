@@ -163,9 +163,14 @@ class DeviceDeleteView(DeleteView):
         return super().delete(request, *args, **kwargs) 
 
 class DeviceStatusBatchView(View):
-    def get(self, request):
+    def get(self, request , *args, **kwargs):
+        device_id = kwargs.get('device_id') or request.GET.get('device')
+        if device_id:
+            device = Apparato.objects.filter(id=device_id).first()
+            devices = [device] if device else [] 
+        else: 
+            devices = Apparato.objects.all()
         response_data = []
-        devices = Apparato.objects.all()
         
         for device in devices:
             print(f"Checking status for device ID: {device}")
@@ -184,14 +189,14 @@ class DeviceStatusBatchView(View):
                     status = "unknown"
                 
                 # Cache for 2 minutes
-                cache.set(cache_key, status, timeout=120)
+                cache.set(cache_key, status, timeout=60)
 
             response_data.append({
                 "id": device.id,
                 "device_name": device.device_name,
                 "status": status,
             })
-
+        print(f"Device status response: {response_data}")
         return JsonResponse(response_data, safe=False)
 
     def check_ssh_device(self, device):
@@ -236,4 +241,5 @@ class DeviceListInventoryView(DeviceListView):
                 'configuration_state': device.configuration_state,
             })
         context['devices'] = formset_data 
+        print(f"Device inventory context: {context['devices']}")
         return context

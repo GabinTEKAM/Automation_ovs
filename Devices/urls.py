@@ -7,6 +7,10 @@ urlpatterns = [
     path("device-list/", DeviceListView.as_view(), name="device-list"),
     path("device-update/<int:pk>/", DeviceUpdateView.as_view(), name="device-update"),
     path("<int:pk>/device-delete/", DeviceDeleteView.as_view(), name="device-delete"),
+    path("device-status/<int:device_id>", DeviceStatusBatchView.as_view(), name="device-status"),
     path("device-status/", DeviceStatusBatchView.as_view(), name="device-status"),
     path("device-inventory/", DeviceListInventoryView.as_view(), name="device-inventory"),
+    path('create-vlan/<int:device_id>/', VlanCreateView.as_view(), name='create-vlan'),
+    # Case where no device is selected yet
+    path('create-vlan/', VlanCreateView.as_view(), name='create-vlan'),
 ]

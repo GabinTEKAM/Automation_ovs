@@ -3,7 +3,8 @@ from django.views import View
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.core.exceptions import ValidationError
-from netmiko import ConnectHandler
+from netmiko import ConnectHandler 
+from .flows_utils import *
 
 from Devices.Devices_connect import NetworkDevice 
 from .models import Apparato, Interfacce, VLAN
@@ -75,17 +76,33 @@ class DeviceConfigAPI(View):
                     trunk_interfaces.append({
                         'interface_name': interface['interface_name'],
                         'vlan_id': interface['vlan']
-                    })
+                    }) 
+            if device.protocol == "SSH":
             # Connect to device and apply configuration
-            netmiko_params = { 
-                'device_type': device.device_type,
-                'host': device.ip_address,
-                'username': device.ssh_username,
-                'password': device.decrypted_ssh_password,
-                'secret': device.decrypted_enable_password,
-            }
-            connection = NetworkDevice(netmiko_params)
-            connection.assign_interf_vlan_access(access_interfaces)
+                netmiko_params = { 
+                    'device_type': device.device_type,
+                    'host': device.ip_address,
+                    'username': device.ssh_username,
+                    'password': device.decrypted_ssh_password,
+                    'secret': device.decrypted_enable_password,
+                }
+                connection = NetworkDevice(netmiko_params)
+                connection.assign_interf_vlan_access(access_interfaces) 
+            else:
+                interfaces_vlan = access_interfaces + trunk_interfaces 
+                for i_name, v_id in interfaces_vlan:
+                    print(f"Applying VLAN {v_id} to interface {i_name}")
+                    # Here you would call the method to apply VLANs via ODL 
+                    nodes = get_nodes()
+                    node_id = find_node_by_ip(nodes, device.ip_address)
+                    if node_id:
+                        port_number = get_port_number_by_name(nodes, node_id, i_name)
+                        if port_number:
+                            print(f"Port number for {i_name} on node {node_id}: {port_number}")
+                            # Here you would call the method to apply VLANs via ODL
+                            add_vlan_flow(node_id, port_number, v_id)
+                        else:
+                            print(f"Port {i_name} not found on node {node_id}")
 
             return JsonResponse({
                 'status':"success"

@@ -32,11 +32,15 @@ def send_odl_request(method, url_suffix, data=None):
         raise
 
 def get_nodes():
+    """Get all nodes from ODL"""
+    """Returns a dict with all nodes and their interfaces"""
     url_suffix = "/operational/opendaylight-inventory:nodes"
     resp = send_odl_request("get",url_suffix )
     return resp.json()
 
 def  get_devices_params(nodes, ip): 
+    """Get device parameters from ODL based on IP address"""
+    """Returns a dict with 'datapath_id' and 'Interfaces'"""
     for node in nodes['nodes']['node']:
         node_id = node['id']  # e.g., openflow:1
         if 'flow-node-inventory:ip-address' in node:
@@ -49,6 +53,8 @@ def  get_devices_params(nodes, ip):
     return None 
 
 def get_device_status(nodes, ip):
+    """Check if the device is up based on its IP address"""
+    """Returns 'up' if any interface is live, otherwise 'down'"""
     for node in nodes.get('nodes', {}).get('node', []):
         if node.get('flow-node-inventory:ip-address') == ip:
             for connector in node.get('node-connector', []):
@@ -56,3 +62,191 @@ def get_device_status(nodes, ip):
                 if state and state.get("live"):
                     return "up"  # Return as soon as we find a live connector
     return "down"
+
+def find_node_by_ip(nodes_data, ip):
+    """Find the node ID by its IP address in the ODL nodes data"""
+    for node in nodes_data['nodes']['node']:
+        node_id = node['id']  # e.g., openflow:1
+        if 'flow-node-inventory:ip-address' in node:
+            if node['flow-node-inventory:ip-address'] == ip:
+                return node_id
+    return None
+
+def get_port_number_by_name(nodes_data, node_id, port_name):  
+    """Find the port number by its name in the specified node"""  
+    for node in nodes_data['nodes']['node']:
+        if node['id'] == node_id:
+            for connector in node.get('node-connector', []):
+                if connector.get('flow-node-inventory:name') == port_name:
+                    return connector.get('id') 
+    return None 
+
+def add_isolation_vlan(node_id):
+    """Add a flow to isolate VLAN 1000 on the specified node"""
+    
+    flow_id = f"vlan-isolation_{node_id}"
+    flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/1/flow/{flow_id}"
+    flow_body = {
+        "flow": {
+            "id": flow_id ,
+            "flow-name":flow_id, 
+            "table_id": 1,
+            "priority": 4000,
+            "match": {
+                
+                "vlan-match": {
+                "vlan-id": {
+                    "vlan-id": 4094, # Use a reserved VLAN ID for isolation
+                    "vlan-id-present": True
+                    }
+                }
+            },
+            "instructions": {
+                "instruction": [
+                    {
+                        "order": 0,
+                        "apply-actions": {
+                            "action": [
+                                {
+                                    "order": 0,
+                                    "drop-action": {}
+                                }
+                            ]
+                        }
+                    }
+                ]
+            },
+            "hard-timeout": 0,
+            "idle-timeout": 0,
+            "installHw": True, 
+            "cookie":1997
+        }
+    }
+    print(f"Adding isolation VLAN flow to node {node_id}")
+    send_odl_request("put", flow_url, data=flow_body)
+    return True 
+
+def remove_isolation_vlan(node_id):
+    """Remove the isolation VLAN flow from the specified node"""
+    flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/1/flow/vlan-isolation"
+    try:
+        send_odl_request("delete", flow_url)
+        return True
+    except requests.exceptions.HTTPError as e:
+        if e.response.status_code == 404:
+            print("Flow not found, nothing to delete.")
+            return False
+        else:
+            print(f"❌ Error deleting flow vlan isolation on node '{node_id}': {e}")
+            return False 
+
+def add_default_flow(node_id): 
+    """Add a default flow to send unmatched packets to the controller"""
+    # This flow will send all unmatched packets to the controller
+    print(f"Adding default flow to node {node_id}")
+    # Use the node_id to construct the flow URL
+    flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/1/flow/default_flow"
+    flow_body = {
+        "flow": {
+            "id": "default_flow",
+            "table_id": 1,
+            "priority": 1000,
+            "match": {
+            },
+            "instructions": {
+                "instruction": [
+                    {
+                        "order": 0,
+                        "apply-actions": {
+                            "action": [
+                            {
+                                "order": 0,
+                                "output-action": {
+                                "output-node-connector": "CONTROLLER"
+                                }
+                            }
+                            ]
+                        }
+                    }
+                ]
+            },
+            "hard-timeout": 0,
+            "idle-timeout": 0,
+            "installHw": True,
+        }
+    }
+    print(f"Flow body for default flow: {flow_body}")
+    # Send the request to ODL
+    send_odl_request("put",  flow_url, data = flow_body )
+    return True  
+
+def delete_default_table_flow(node_id): 
+    """Delete the default flow from the specified node"""
+    flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/1/flow/default_flow"
+    try:
+        send_odl_request("delete", flow_url)
+        return True
+    except requests.exceptions.HTTPError as e:
+        if e.response.status_code == 404:
+            print("Default flow not found, nothing to delete.")
+            return False
+        else:
+            print(f"❌ Error deleting default flow on node '{node_id}': {e}")
+            return False 
+
+def add_vlan_flow(node_id, vlan_id, interface_name):
+    """Add a flow to assign a VLAN to a specific port"""
+    port_number = get_port_number_by_name(get_nodes(), node_id, interface_name)
+    if not port_number:
+        print(f"Port {interface_name} not found on node {node_id}")
+        return False
+    
+    flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/0/flow/vlan-{vlan_id}"
+    flow_body = {
+        "flow": {
+            "id": f"vlan-{vlan_id}",
+            "table_id": 0,
+            "priority": 1000,
+            "match": {
+                "vlan-match": {
+                    "vlan-id": {
+                        "vlan-id": vlan_id,
+                        "vlan-id-present": True
+                    }
+                },
+                "in-port": port_number
+            },
+            "instructions": {
+                "instruction": [
+                    {
+                        "order": 0,
+                        "apply-actions": {
+                            "action": [
+                                {
+                                    "order": 0,
+                                    "set-field": {
+                                        "vlan-match": {
+                                            "vlan-id": {
+                                                "vlan-id": vlan_id
+                                            }
+                                        }
+                                    }
+                                },
+                                {
+                                    "order": 1,
+                                    "goto-table": {
+                                        "table_id": 1  # Assuming table 1 is where VLANs are processed'
+                                    } 
+                                }
+                            ]
+                        }
+                    }
+                ]
+            },
+            "hard-timeout": 0,
+            "idle-timeout": 0,
+            "installHw": True
+        }
+    }
+    send_odl_request("put", flow_url, data=flow_body)
+    return True

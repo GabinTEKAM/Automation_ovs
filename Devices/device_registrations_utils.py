@@ -50,12 +50,13 @@ def process_openflow_devices(request):
             pending_ids = of_state['pending'].copy()
             nodes = get_nodes()
 
-
             
             for device_id in pending_ids:
                 try:
                     device = Apparato.objects.get(id=device_id)
+                    # Get device parameters from ODL
                     device_params = get_devices_params(nodes, device.ip_address)
+
                     if  device_params: 
                         device_dpid= device_params['datapath_id']
                         interfaces = device_params["Interfaces"]
@@ -70,14 +71,22 @@ def process_openflow_devices(request):
                         of_state['completed'].append({
                             'id': device_id,
                             'interfaces': len("interfaces")
-                        })
+                        }) 
+                        # Add isolation VLAN flow
+                        node_id = find_node_by_ip(nodes, device.ip_address)
+                        print(f"Node ID for {device.ip_address}: {node_id}")
+                        if node_id:
+                            iso = add_isolation_vlan(node_id)
+                            iso = add_default_flow(node_id)
                     else:
+                        print(f"No matching datapath for device {device_id} with IP {device.ip_address}")
                         of_state['failed'].append({
                             'id': device_id,
                             'error': "No matching datapath in ODL"
                         })
                     
                 except Exception as e:
+                    print(f"Error processing device {device_id}: {str(e)}")
                     of_state['failed'].append({
                         'id': device_id,
                         'error': str(e)

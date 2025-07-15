@@ -1,4 +1,7 @@
+from django.http import JsonResponse
+from django.urls import reverse, reverse_lazy
 from django.views import View
+from django.views.generic.edit import UpdateView, DeleteView
 from django.forms import BaseModelFormSet, ValidationError, modelformset_factory
 from django.contrib import messages
 from django.shortcuts import render, redirect
@@ -60,12 +63,7 @@ class VlanCreateView(View):
         if formset.is_valid():
             try:
                 count = 0
-                vlan_objects = formset.save(commit=False)
-                vlan_list = [
-                    {"vlan_id": vlan.vlan_number, "vlan_name": vlan.vlan_description} 
-                    for vlan in vlan_objects
-                ] 
-                print(f"VLAN list to create: {vlan_list}")
+                vlan_objects = formset.save(commit=False)           
                 # Save VLANs to the selected device
                 for vlan in vlan_objects:
                     vlan.device = selected_device
@@ -73,17 +71,10 @@ class VlanCreateView(View):
                     count += 1 
                 if selected_device.protocol=='SSH':
                     # Use NetworkDevice to create VLANs via SSH
-                    netmiko_config = {
-                        "host": selected_device.ip_address,
-                        "device_type": selected_device.device_type,
-                        "username": selected_device.ssh_username,
-                        "password": selected_device.decrypted_ssh_password,
-                        "secret": selected_device.decrypted_enable_password,
-                        "Vlans": vlan_list
-                    } 
-                    
-                    netmiko_device = NetworkDevice(netmiko_config)
-                    netmiko_device.create_vlan(vlan_list)
+                    netdev = device_class(selected_device)
+                    netdev.create_vlan([{'vlan_id': vlan.vlan_number, 'vlan_name': vlan.vlan_description} 
+                                        for vlan in vlan_objects])
+                    push_vlan_to_device(vlan_objects, selected_device)
                 return redirect('device-inventory')
                 
             except Exception as e:
@@ -134,4 +125,109 @@ class VlanCreateView(View):
                     valid_forms.append(form)
             
             if not valid_forms:
-                raise ValidationError("Add at least one VLAN")
+                raise ValidationError("Add at least one VLAN") 
+    
+class VlanListView(View):
+    template_name = 'devices/vlan_list.html'
+    
+    def get(self, request, *args, **kwargs):
+        """Handle GET requests - show the VLAN list"""
+        device_id = kwargs.get('device_id') or request.GET.get('device')
+        selected_device = Apparato.objects.filter(id=device_id).first() if device_id else None
+        
+        if not selected_device:
+            vlans =Apparato.objects.all()
+        else:
+            vlans = selected_device.vlans.all()
+        context = {
+            'selected_device': selected_device,
+            'vlans': vlans,
+            'devices': Apparato.objects.all().order_by('device_name'),
+        }
+        return render(request, self.template_name, context)
+
+class VlanUpdateView(UpdateView):
+    model = VLAN
+    form_class = VlanForm
+    template_name = 'devices/vlan_update.html'
+    def get_success_url(self):
+        # Redirect to the VLAN list for the same device
+        return reverse('vlan-list') + f'?device={self.object.device.id}'
+    
+    def form_valid(self, form):
+        response = super().form_valid(form)  # Save to DB first
+
+        vlan = self.object
+        device = vlan.device
+
+        if device.protocol == 'SSH':
+            try:
+                netdev = device_class(device)
+                # Push the updated VLAN to the device
+                netdev.create_vlan([{'vlan_id': vlan.vlan_number, 'vlan_name': vlan.vlan_description}])
+            except Exception as e:
+                messages.warning(self.request, f"VLAN saved, but SSH failed: {str(e)}")
+        return response
+
+
+
+
+class VLANDeleteView(DeleteView):
+    model = VLAN
+    template_name = "vlan_delete.html"  # your template
+    success_url = reverse_lazy("vlan-list")     # redirect after deletion
+
+    def delete(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        device = self.object.device
+        vlan_numero = self.object.vlan_number
+
+        # Only SSH if the device type requires it
+        if device.protocol == "SSH":
+    
+            try:
+                netdev = device_class(device)
+                netdev.delete_vlan([vlan_numero])  # assuming this takes a list
+                print(request, f"VLAN {vlan_numero} removed via SSH.")
+            except Exception as e:
+                print(f"SSH VLAN deletion failed: {str(e)}")
+                return redirect(self.success_url)
+
+        # Delete object and return appropriate response
+        response = super().delete(request, *args, **kwargs)
+
+        if request.headers.get("x-requested-with") == "XMLHttpRequest":
+            return JsonResponse({"success": True})
+        else:
+            messages.success(request, f"VLAN {vlan_numero} deleted from database.")
+            return response
+        
+    
+def push_vlan_to_device(vlan_objects, device):
+    if device.protocol != 'SSH':
+        return
+    
+    vlan_list = [
+                    {"vlan_id": vlan.vlan_number, "vlan_name": vlan.vlan_description} 
+                    for vlan in vlan_objects
+                ]
+    config = {
+        "host": device.ip_address,
+        "device_type": device.device_type,
+        "username": device.ssh_username,
+        "password": device.decrypted_ssh_password,
+        "secret": device.decrypted_enable_password,
+    }
+    netdev = NetworkDevice(config)
+    netdev.create_vlan(vlan_list) 
+
+
+def  device_class(device):
+    config = {
+        "host": device.ip_address,
+        "device_type": device.device_type,
+        "username": device.ssh_username,
+        "password": device.decrypted_ssh_password,
+        "secret": device.decrypted_enable_password,
+    } 
+    return NetworkDevice(config)

@@ -1,0 +1,331 @@
+{% extends "index.html" %}
+{% load static %}
+
+{% block extra_head %}
+<link href="{% static 'devices/interfaces.css' %}" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+    /* Styles spécifiques à la page VLAN */
+    .vlan-container {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 20px;
+    }
+    .vlan-table {
+        width: 100%;
+    }
+    .vlan-table th {
+        white-space: nowrap;
+        background-color: #f8f9fa;
+    }
+    .vlan-table td, .vlan-table th {
+        padding: 12px;
+        vertical-align: middle;
+    }
+    .deleted-row {
+        display: none;
+    }
+    .text-muted {
+        opacity: 0.7;
+    }
+    .required-field::after {
+        content: " *";
+        color: #dc3545;
+    }
+    .invalid-feedback {
+        display: block;
+        color: #dc3545;
+        font-size: 0.875em;
+    }
+    .table-warning {
+        background-color: rgba(255, 193, 7, 0.1);
+    }
+    #csvPreviewModal .invalid-row {
+        background-color: rgba(220, 53, 69, 0.1);
+    }
+    .no-vlans-card {
+        text-align: center;
+        padding: 40px;
+        border: 2px dashed #dee2e6;
+        border-radius: 10px;
+        background-color: #f8f9fa;
+    }
+    .no-vlans-icon {
+        font-size: 3rem;
+        color: #6c757d;
+        margin-bottom: 20px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="vlan-container">
+    <!-- Sélection du périphérique -->
+    <div class="card mb-4">
+        <div class="card-header bg-light">
+            <h5 class="mb-0"><i class="fas fa-server me-2"></i>Sélection du périphérique</h5>
+        </div>
+        <div class="card-body">
+            <form method="get" id="deviceSelectForm" class="row g-3 align-items-center">
+                <div class="col-md-10">
+                    <select name="device" class="form-select" required>
+                        <option value="">-- Sélectionnez un périphérique --</option>
+                        {% for device in devices %}
+                        <option value="{{ device.id }}" {% if device.id == selected_device.id %}selected{% endif %}>
+                            {{ device.device_name }} ({{ device.ip_address }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fas fa-sync-alt me-2"></i>Charger
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {% if messages %}
+    <div class="container mt-3">
+        {% for message in messages %}
+            {% if message.tags == 'error' %}
+                <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            {% endif %}
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if selected_device %}
+    <!-- Gestion des VLANs -->
+    <div class="card">
+        <div class="card-header bg-light d-flex justify-content-between align-items-center">
+            <h5 class="mb-0"><i class="fas fa-network-wired me-2"></i>Configuration des VLANs</h5>
+            <div>
+                <a href="{% url 'create-vlan' selected_device.id %}" class="btn btn-primary me-2" id="addVlanBtn">
+                    <i class="fas fa-plus me-2"></i>Ajouter VLAN
+                </a>
+            </div>
+        </div>
+        
+        <div class="card-body">
+            {% if vlans.exists %}
+                <!-- Import CSV -->
+                
+
+                <!-- Liste des VLANs existants -->
+                <div class="table-responsive mb-4">
+                    <table class="table table-hover vlan-table">
+                        <thead>
+                            <tr>
+                                <th> VLAN number</th>
+                                <th>Description</th>
+                                <th width="120">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for vlan in vlans %}
+                            <tr id="vlan-{{ vlan.id }}">
+                                <td>{{ vlan.vlan_number }}</td>
+                                <td>{{ vlan.vlan_description }}</td>
+                                <td class="text-center">
+                                    <a href="{% url 'vlan-update' vlan.id %}" class="btn btn-sm btn-primary">
+                                        <i class="fas fa-edit"></i>
+                                    </a>
+                                    <button class="btn btn-danger btn-sm" data-vlan-id="{{ vlan.id }}" data-vlan-numero="{{ vlan.vlan_number}}" data-bs-toggle="modal" data-bs-target="#deleteVlanModal">
+                                        Delete
+                                    </button>
+                                    
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="modal fade" id="deleteVlanModal" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog">
+                        <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title">Confirm Delete</h5>
+                        </div>
+                        <div class="modal-body">
+                            Are you sure you want to delete VLAN <strong id="vlan-number-placeholder"></strong>?
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                            <button id="confirmDeleteBtn" class="btn btn-danger">Delete</button>
+                        </div>
+                        </div>
+                    </div>
+                </div>
+
+
+                
+            {% else %}
+                <!-- Aucun VLAN enregistré -->
+                <div class="no-vlans-card mb-4">
+                    <div class="no-vlans-icon">
+                        <i class="fas fa-network-wired"></i>
+                    </div>
+                    <h4 class="mb-3">Aucun VLAN enregistré pour ce périphérique</h4>
+                    <p class="text-muted mb-4">Commencez par ajouter des VLANs à votre périphérique</p>
+                    <a href="{% url 'create-vlan' selected_device.id %}" class="btn btn-primary me-2" id="addVlanBtn">
+                        <i class="fas fa-plus me-2"></i>Ajouter VLAN
+                    </a>
+                </div>                
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+
+
+
+<!-- Notifications Toast -->
+<div class="position-fixed bottom-0 end-0 p-3" style="z-index: 11">
+    <div id="statusToast" class="toast" role="alert">
+        <div class="toast-header">
+            <strong class="me-auto">Notification</strong>
+            <button type="button" class="btn-close" data-bs-dismiss="toast"></button>
+        </div>
+        <div class="toast-body"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const formsContainer = document.getElementById('vlanFormsContainer');
+    const deviceSelect = document.querySelector('[name="device"]');
+    const toastEl = document.getElementById('statusToast');
+    const toastBody = toastEl.querySelector('.toast-body');
+    const deleteModal = new bootstrap.Modal('#deleteVlanModal');
+    let toastInstance = new bootstrap.Toast(toastEl);
+    let vlanToDelete = null;
+
+    
+
+    
+
+    
+    function showToast(message, type = 'info') {
+        toastEl.className = 'toast';
+        toastEl.classList.add(`bg-${type}`);
+        toastBody.textContent = message;
+        toastInstance.show();
+    }
+
+
+    // Handle VLAN deletion
+    document.querySelectorAll('.delete-vlan-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            vlanToDelete = this.dataset.vlanId;
+            deleteModal.show();
+        });
+    });
+
+    {% comment %} document.getElementById('confirmDeleteVlanBtn').addEventListener('click', function() {
+        if (vlanToDelete) {
+            fetch(`/devices/vlan/delete/${vlanToDelete}/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': '{{ csrf_token }}',
+                    'Content-Type': 'application/json',
+                },
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showToast('VLAN supprimé avec succès', 'success');
+                    // Reload the page to reflect changes
+                    setTimeout(() => location.reload(), 1000);
+                } else {
+                    showToast('Erreur lors de la suppression du VLAN', 'danger');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showToast('Erreur lors de la suppression du VLAN', 'danger');
+            });
+        }
+        deleteModal.hide();
+    }); {% endcomment %}
+
+    deviceSelect.addEventListener('change', function() {
+        console.log('Device selected:', this.value);
+        document.getElementById('deviceSelectForm').submit();
+    });
+});
+</script>
+<script>
+    const deleteUrlTemplate = "{% url 'vlan-delete' 0 %}".replace("0", "__DEVICE_ID__");
+</script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    let vlanIdToDelete = null;
+
+    // Handle opening modal and capturing VLAN info
+    document.querySelectorAll('[data-bs-toggle="modal"]').forEach(button => {
+        console.log("Adding click listener to button:", button);
+        button.addEventListener("click", function () {
+            vlanIdToDelete = this.dataset.vlanId;
+            console.log("VLAN ID to delete:", vlanIdToDelete);
+            const vlanNumber = this.dataset.vlanNumero;
+            console.log("VLAN Number:", vlanNumber);
+            document.getElementById("vlan-number-placeholder").textContent = vlanNumber;
+            console.log("Setting VLAN number in modal:",document.getElementById("vlan-number-placeholder").textContent); 
+        });
+    });
+
+    // Handle deletion
+    document.getElementById("confirmDeleteBtn").addEventListener("click", function () {
+        if (!vlanIdToDelete) return;
+        console.log("Sending delete request for VLAN ID:", vlanIdToDelete);
+        // Replace placeholder with actual ID
+        const finalUrl = deleteUrlTemplate.replace("__DEVICE_ID__", vlanIdToDelete);
+        console.log("Final URL for deletion:", finalUrl);
+
+        fetch(finalUrl, {
+            method: "DELETE",
+            headers: {
+                "X-CSRFToken": getCookie("csrftoken"),
+                "X-Requested-With": "XMLHttpRequest"
+            }
+        }).then(response => {
+            if (response.ok) {
+                // Hide modal and refresh list
+                const modal = bootstrap.Modal.getInstance(document.getElementById('deleteVlanModal'));
+                modal.hide();
+                location.reload();  // or remove row with JS
+            } else {
+                response.json().then(data => alert(data.error || "Delete failed"));
+            }
+        });
+    });
+
+    // CSRF token helper
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+});
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+{% endblock %}

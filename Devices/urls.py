@@ -13,4 +13,7 @@ urlpatterns = [
     path('create-vlan/<int:device_id>/', VlanCreateView.as_view(), name='create-vlan'),
     # Case where no device is selected yet
     path('create-vlan/', VlanCreateView.as_view(), name='create-vlan'),
+    path("vlan-list/", VlanListView.as_view(), name="vlan-list"),
+    path("vlan-update/<int:pk>", VlanUpdateView.as_view(), name="vlan-update"),
+    path("vlan-delete/<int:pk>", VLANDeleteView.as_view(), name="vlan-delete"),
 ]

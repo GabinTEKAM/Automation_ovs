@@ -166,7 +166,33 @@ class NetworkDevice:
             print(str(e))
         finally: 
             self.disconnect()
-        # return self.__class__.parsing_interfacce(interf_list)
+        # return self.__class__.parsing_interfacce(interf_list) 
+    
+    def delete_vlan(self, vlan_list):
+        """
+        Delete one or more VLANs using a template.
+
+        :param vlan_list: List[int] - List of VLAN IDs to delete
+        """
+
+        for vlan_id in vlan_list:
+            context = {'vlan_id': vlan_id}
+
+            try:
+                commands = self.template_loader.render(
+                    self.device_type,
+                    'delete_vlan',
+                    context
+                )
+            except Exception as e:
+                print(f"Failed to render VLAN {vlan_id}: {str(e)}")
+                raise
+
+        try:
+            self._send_commands(commands)
+        except Exception as e:
+            print(f"VLAN deletion failed: {str(e)}")
+            raise
     
     @staticmethod
     def parsing_interfaces(output: str) -> list:

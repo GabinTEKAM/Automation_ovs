@@ -19,8 +19,16 @@ class InterfaceManagerView(TemplateView):
     template_name = 'Devices/interfaces_manager.html'
     
     def get_context_data(self, **kwargs):
+        """Get context data for rendering the interface manager"""
         context = super().get_context_data(**kwargs)
         context['devices'] = Apparato.objects.all().order_by('device_name')
+        if 'device_id' in self.kwargs:
+            device_id = self.kwargs['device_id']
+            selected_device = Apparato.objects.filter(id=device_id).first()
+            context["devices"] = Apparato.objects.all().order_by('device_name')
+            context['selected_device'] = selected_device.id
+            return context
+        context['selected_device'] = None
         return context
 
 class DeviceConfigAPI(View):
@@ -39,7 +47,7 @@ class DeviceConfigAPI(View):
             # Get all interfaces with their current configuration
             interfaces = Interfacce.objects.filter(device=device, is_isolated=False).values('id', 'device', 'interface_name', 'vlan',  'mode')
             # Get available VLANs for dropdown
-            vlans = VLAN.objects.filter(device=device).values('id', 'vlan_number')
+            vlans = VLAN.objects.filter(device=device).exclude(vlan_description = "security").values('id', 'vlan_number')
             return JsonResponse({
                 'status': 'success',
                 'interfaces': list(interfaces),

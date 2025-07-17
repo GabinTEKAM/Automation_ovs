@@ -24,6 +24,10 @@ document.addEventListener('DOMContentLoaded', function() {
     applyConfigBtn.addEventListener('click', applyConfiguration);
     document.getElementById('applyCsvBtn').addEventListener('click', applyValidCsvEntries);
     document.getElementById('resetConfigBtn').addEventListener('click', resetInterfaceConfig);
+    console.log("Device interfaces script loaded", deviceSelect.value);
+    if (deviceSelect.value) {
+        loadDeviceInterfaces(); // Manually call it on page load
+    }
 
 
     // Main functions

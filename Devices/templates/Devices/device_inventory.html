@@ -79,7 +79,8 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
     const vlanConfigUrl = "{% url 'create-vlan' 0 %}".replace("0", "__DEVICE_ID__");
-    {% comment %} const discoverInterfacesUrl = "{% url 'discover-interfaces' 0 %}".replace("0", "__DEVICE_ID__"); {% endcomment %}
+    const discoverInterfacesUrl = "{% url 'interface-discovery' 0 %}".replace("0", "__DEVICE_ID__");
+    const assignVlanUrl = "{% url 'interface-manager' 0 %}".replace("0", "__DEVICE_ID__");
 </script>
 <script>
 document.addEventListener("DOMContentLoaded", function() {
@@ -94,10 +95,6 @@ document.addEventListener("DOMContentLoaded", function() {
             const statusCell = row.querySelector('td:nth-child(4)');  // Status column
             const actionCell = row.querySelector('.device-actions');
             const configState = actionCell.getAttribute('data-config-state');
-            console.log(`Row found for device ID: ${device.id}, Config State: ${configState}`);
-            console.log(`Updating row for device ID: ${device.id}, Status: ${device.status}`);
-            console.log(`Status cell:`, statusCell);
-            console.log(`Action cell:`, actionCell);
 
             // Update status badge
             if (device.status === "up") {
@@ -126,7 +123,7 @@ document.addEventListener("DOMContentLoaded", function() {
             } 
             else if (configState === "Partial Config" && device.status === "up") {
                 actionCell.innerHTML = `
-                    <a href="${vlanConfigUrl.replace('__DEVICE_ID__', device.id)}" class="btn btn-sm btn-warning">
+                    <a href="${assignVlanUrl.replace('__DEVICE_ID__', device.id)}" class="btn btn-sm btn-warning">
                         <i class="fas fa-network-wired"></i> Assign VLANs to Interfaces
                     </a>                   
                 `;

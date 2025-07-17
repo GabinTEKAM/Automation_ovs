@@ -16,6 +16,7 @@ urlpatterns = [
     path("vlan-list/", VlanListView.as_view(), name="vlan-list"),
     path("vlan-update/<int:pk>", VlanUpdateView.as_view(), name="vlan-update"),
     path("vlan-delete/<int:pk>", VLANDeleteView.as_view(), name="vlan-delete"),
+    path("interface-manager/<int:device_id>", InterfaceManagerView.as_view(), name="interface-manager"),
     path("interface-manager/", InterfaceManagerView.as_view(), name="interface-manager"),
     path("device-config-api/", DeviceConfigAPI.as_view(), name="device-config-api"),
     path('csv-import/', InterfaceCSVImportView.as_view(), name='csv-import-api'),

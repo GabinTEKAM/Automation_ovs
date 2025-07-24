@@ -64,6 +64,9 @@ class DeviceConfigAPI(View):
         try:
             # Update database with new configuration
             config = json.loads(request.body)
+            print(f"Applying configuration: {config}") 
+            print(f"Device ID: {config['device_id']}")
+            print(f"Interfaces_test: {config['interfaces']}")
             for interface in config['interfaces']:
                 Interfacce.objects.filter(
                     id=interface['id']
@@ -78,12 +81,12 @@ class DeviceConfigAPI(View):
                 if interface['mode'] == 'access':
                     access_interfaces.append({
                         'interface_name': interface['interface_name'],
-                        'vlan_id': interface['vlan']
+                        'vlan_id': VLAN.objects.get(id = int(interface['vlan'])).vlan_number
                     })
                 elif interface['mode'] == 'trunk':
                     trunk_interfaces.append({
                         'interface_name': interface['interface_name'],
-                        'vlan_id': interface['vlan']
+                        'vlan_id':  VLAN.objects.get(id = int(interface['vlan'])).vlan_number
                     }) 
             if device.protocol == "SSH":
             # Connect to device and apply configuration
@@ -97,21 +100,26 @@ class DeviceConfigAPI(View):
                 connection = NetworkDevice(netmiko_params)
                 connection.assign_interf_vlan_access(access_interfaces) 
             else:
-                interfaces_vlan = access_interfaces + trunk_interfaces 
-                for i_name, v_id in interfaces_vlan:
-                    print(f"Applying VLAN {v_id} to interface {i_name}")
+                interfaces_vlan = access_interfaces + trunk_interfaces
+                print(f"Applying configuration to device {device.id} with interfaces: {interfaces_vlan}")
+                print(f"Applying VLANs to interfaces: {interfaces_vlan}")
+
+                for interface in interfaces_vlan:
+                    print(f'interface: {interface}')
+                    print(f'interface_name: {interface["interface_name"]}')
+                    print(f"Applying VLAN {interface['vlan_id']} to interface {interface['interface_name']}")
                     # Here you would call the method to apply VLANs via ODL 
                     nodes = get_nodes()
                     node_id = find_node_by_ip(nodes, device.ip_address)
-                    if node_id:
-                        port_number = get_port_number_by_name(nodes, node_id, i_name)
-                        if port_number:
-                            print(f"Port number for {i_name} on node {node_id}: {port_number}")
-                            # Here you would call the method to apply VLANs via ODL
-                            add_vlan_flow(node_id, port_number, v_id)
-                        else:
-                            print(f"Port {i_name} not found on node {node_id}")
+                    print(f"Node ID for {device.ip_address}: {node_id}")
 
+                    if node_id:
+                        add_vlan_flow(node_id, interface['vlan_id'], interface['interface_name'])
+                    else:  
+                        print(f"Node not found for device {device.ip_address}")
+                        raise ValidationError(f"Node not found for device {device.ip_address}")
+            # If everything is successful, return success response
+            print("Configuration applied successfully")
             return JsonResponse({
                 'status':"success"
             })

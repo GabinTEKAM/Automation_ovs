@@ -69,23 +69,48 @@ def find_node_by_ip(nodes_data, ip):
         node_id = node['id']  # e.g., openflow:1
         if 'flow-node-inventory:ip-address' in node:
             if node['flow-node-inventory:ip-address'] == ip:
+                print(f"Node ID for IP {ip} is {node_id}")
                 return node_id
     return None
 
-def get_port_number_by_name(nodes_data, node_id, port_name):  
-    """Find the port number by its name in the specified node"""  
+def get_port_number_by_name(nodes_data, node_id, port_name):
+    """Find the port number by its name in the specified node
+    
+    Args:
+        nodes_data: The complete nodes data structure
+        node_id: ID of the node to search in
+        port_name: Name of the port to find
+        
+    Returns:
+        The port number if found, None otherwise
+    """
+    print(f"Searching for port {port_name} in node {node_id}")
+    
+    # Iterate through the nodes to find the specified node
     for node in nodes_data['nodes']['node']:
         if node['id'] == node_id:
             for connector in node.get('node-connector', []):
                 if connector.get('flow-node-inventory:name') == port_name:
-                    return connector.get('id') 
-    return None 
+                    # Prefer to return the explicit port number if available
+                    port_number = connector.get('flow-node-inventory:port-number')
+                    if port_number is not None:
+                        print(f"Found port number {port_number} for {port_name} on node {node_id}")
+                        return port_number
+                    # Fallback to extracting from ID if port-number not available
+                    connector_id = connector.get('id')
+                    if connector_id and ':' in connector_id:
+                        port_from_id = connector_id.split(':')[-1]
+                        print(f"Using ID fallback - port number {port_from_id} for {port_name} on node {node_id}")
+                        return port_from_id
+    return None
 
 def add_isolation_vlan(node_id):
     """Add a flow to isolate VLAN 1000 on the specified node"""
     
     flow_id = f"vlan-isolation_{node_id}"
     flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/1/flow/{flow_id}"
+    print(f"Flow URL for isolation VLAN: {flow_url}")
+    # Define the flow body with the isolation VLAN configuration
     flow_body = {
         "flow": {
             "id": flow_id ,
@@ -128,7 +153,9 @@ def add_isolation_vlan(node_id):
 
 def remove_isolation_vlan(node_id):
     """Remove the isolation VLAN flow from the specified node"""
-    flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/1/flow/vlan-isolation"
+    flow_id = f"vlan-isolation_{node_id}"
+    flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/1/flow/{flow_id}"
+    # Send the request to delete the flow
     try:
         send_odl_request("delete", flow_url)
         return True
@@ -145,12 +172,16 @@ def add_default_flow(node_id):
     # This flow will send all unmatched packets to the controller
     print(f"Adding default flow to node {node_id}")
     # Use the node_id to construct the flow URL
-    flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/1/flow/default_flow"
+    flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/1/flow/default_flow" 
+    print(f"Flow URL for default flow: {flow_url}")
+    # Define the flow body
+    # This flow will send all unmatched packets to the controller
     flow_body = {
         "flow": {
             "id": "default_flow",
             "table_id": 1,
-            "priority": 1000,
+            "priority": 0,  # Lowest priority for default flow
+            "flow-name": "default_flow",
             "match": {
             },
             "instructions": {
@@ -162,7 +193,8 @@ def add_default_flow(node_id):
                             {
                                 "order": 0,
                                 "output-action": {
-                                "output-node-connector": "CONTROLLER"
+                                    "output-node-connector": "CONTROLLER",
+                                    "max-length": 65535  # Maximum length for output to controller
                                 }
                             }
                             ]
@@ -183,6 +215,8 @@ def add_default_flow(node_id):
 def delete_default_table_flow(node_id): 
     """Delete the default flow from the specified node"""
     flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/1/flow/default_flow"
+    print(f"Deleting default flow from node {node_id}")
+    # Send the request to delete the flow
     try:
         send_odl_request("delete", flow_url)
         return True
@@ -202,11 +236,15 @@ def add_vlan_flow(node_id, vlan_id, interface_name):
         return False
     
     flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/0/flow/vlan-{vlan_id}"
+    print(f"Adding VLAN flow to node {node_id} for VLAN {vlan_id} on port {port_number}")
+    # Define the flow body with the VLAN configuration
     flow_body = {
         "flow": {
             "id": f"vlan-{vlan_id}",
             "table_id": 0,
-            "priority": 1000,
+            "priority": 5000,
+            "flow-name": f"vlan-{vlan_id}",
+            "cookie": 1997,
             "match": {
                 "vlan-match": {
                     "vlan-id": {
@@ -231,14 +269,14 @@ def add_vlan_flow(node_id, vlan_id, interface_name):
                                             }
                                         }
                                     }
-                                },
-                                {
-                                    "order": 1,
-                                    "goto-table": {
-                                        "table_id": 1  # Assuming table 1 is where VLANs are processed'
-                                    } 
                                 }
                             ]
+                        }
+                    },
+                    {
+                        "order": 1,
+                        "go-to-table": {
+                            "table_id": 1
                         }
                     }
                 ]

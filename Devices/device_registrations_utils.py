@@ -72,8 +72,10 @@ def process_openflow_devices(request):
                     if  device_params: 
                         device_dpid= device_params['datapath_id']
                         interfaces = device_params["Interfaces"]
-                    
-                        Interfacce.objects.filter(device=device).delete()
+                        print(f"Processing device {device_id} with DPID {device_dpid} and interfaces {interfaces}")
+                        # Clear existing interfaces first?  
+                        Interfacce.objects.filter(device=device).delete() 
+                        # Create new interfaces
                         Interfacce.objects.bulk_create([
                             Interfacce(device=device, interface_name=name, vlan=None)
                             for name in interfaces
@@ -88,8 +90,11 @@ def process_openflow_devices(request):
                         node_id = find_node_by_ip(nodes, device.ip_address)
                         print(f"Node ID for {device.ip_address}: {node_id}")
                         if node_id:
-                            iso = add_isolation_vlan(node_id)
-                            iso = add_default_flow(node_id)
+                            iso = add_isolation_vlan(node_id) 
+                            print(f"Isolation VLAN added for node {node_id}: {iso}")
+                            # Add default flow if needed
+                            iso = add_default_flow(node_id) 
+                            print(f"Default flow added for node {node_id}: {iso}")
                     else:
                         print(f"No matching datapath for device {device_id} with IP {device.ip_address}")
                         of_state['failed'].append({

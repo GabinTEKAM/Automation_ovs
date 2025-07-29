@@ -1,10 +1,10 @@
 from django.views.generic import TemplateView
 from django.views import View
 from django.http import JsonResponse
-from django.shortcuts import render
 from django.core.exceptions import ValidationError
-from netmiko import ConnectHandler 
-from .flows_utils import *
+from .flows_utils import * 
+from django.utils.decorators import method_decorator
+from django.contrib.auth.decorators import login_required
 
 from Devices.Devices_connect import NetworkDevice 
 from .models import Apparato, Interfacce, VLAN
@@ -13,7 +13,7 @@ import csv
 from io import StringIO
 import re 
 
-
+@method_decorator(login_required, name='dispatch')
 class InterfaceManagerView(TemplateView):
     """Main interface configuration dashboard"""
     template_name = 'Devices/interfaces_manager.html'
@@ -31,6 +31,7 @@ class InterfaceManagerView(TemplateView):
         context['selected_device'] = None
         return context
 
+@method_decorator(login_required, name='dispatch')
 class DeviceConfigAPI(View):
     """Handles device configuration data"""
     
@@ -128,6 +129,7 @@ class DeviceConfigAPI(View):
             print(f"Error applying configuration: {str(e)}")
             return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
 
+@method_decorator(login_required, name='dispatch')
 class InterfaceCSVImportView(View):
     """Handles CSV file processing"""
     
@@ -268,6 +270,7 @@ class InterfaceCSVImportView(View):
         return None
 
 
+@method_decorator(login_required, name='dispatch')
 class InterfaceDiscoveryView(View):
     """Discover interfaces for a device"""
     

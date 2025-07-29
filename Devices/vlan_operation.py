@@ -4,11 +4,15 @@ from django.views import View
 from django.views.generic.edit import UpdateView, DeleteView
 from django.forms import BaseModelFormSet, ValidationError, modelformset_factory
 from django.contrib import messages
+from django.utils.decorators import method_decorator
+from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, redirect
 from Devices.Devices_connect import NetworkDevice
 from .forms import VlanForm
 from .models import VLAN, Apparato
 
+
+@method_decorator(login_required, name='dispatch')
 class VlanCreateView(View):
     template_name = 'devices/create_vlan.html'
     
@@ -126,7 +130,8 @@ class VlanCreateView(View):
             
             if not valid_forms:
                 raise ValidationError("Add at least one VLAN") 
-    
+
+@method_decorator(login_required, name='dispatch')   
 class VlanListView(View):
     template_name = 'devices/vlan_list.html'
     
@@ -146,6 +151,7 @@ class VlanListView(View):
         }
         return render(request, self.template_name, context)
 
+@method_decorator(login_required, name='dispatch')
 class VlanUpdateView(UpdateView):
     model = VLAN
     form_class = VlanForm
@@ -171,7 +177,7 @@ class VlanUpdateView(UpdateView):
 
 
 
-
+@method_decorator(login_required, name='dispatch')
 class VLANDeleteView(DeleteView):
     model = VLAN
     template_name = "vlan_delete.html"  # your template

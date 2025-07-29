@@ -1,3 +1,5 @@
 Devices/__pycache__/
 Devices/migrations/__pycache__/
 OVS_Project/__pycache__/
+users/__pycache__/
+users/migrations/__pycache__/

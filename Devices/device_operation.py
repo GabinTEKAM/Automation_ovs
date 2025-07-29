@@ -11,6 +11,8 @@ from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_exempt
 from django.db import transaction
 from django.urls import reverse_lazy
+from django.contrib.auth.decorators import login_required
+
 
 from Devices.Devices_connect import NetworkDevice
 from Devices.flows_utils import get_device_status, get_nodes  
@@ -18,6 +20,7 @@ from .device_registrations_utils import process_openflow_devices,  process_ssh_d
 from .forms import ApparatoForm, ApparatoUpdateForm
 from .models import  * 
 
+@method_decorator(login_required, name='dispatch')
 class DeviceRegistrationView(View):
     template_name = 'Devices/device_registration.html'
 
@@ -71,7 +74,7 @@ class DeviceRegistrationView(View):
         return HttpResponseBadRequest("Invalid request")
     
 
-
+@method_decorator(login_required, name='dispatch')
 class DeviceUpdateView(UpdateView):
     model = Apparato
     form_class = ApparatoUpdateForm
@@ -100,7 +103,7 @@ class DeviceUpdateView(UpdateView):
         device.save()
         return super().form_valid(form)
 
-
+@method_decorator(login_required, name='dispatch')
 class DeviceCSVImportView(View):
     def post(self, request, *args, **kwargs):
         if request.FILES.get('csv_file'):
@@ -138,6 +141,7 @@ class DeviceCSVImportView(View):
 
         return JsonResponse({'status': 'error', 'message': 'Invalid request'}, status=400) 
 
+@method_decorator(login_required, name='dispatch')
 class DeviceListView(TemplateView):
     """Main interface configuration dashboard"""
     template_name = 'Devices/device_list.html'    
@@ -157,6 +161,7 @@ class DeviceListView(TemplateView):
         context['devices'] = formset_data
         return  context
 
+@method_decorator(login_required, name='dispatch')
 class DeviceDeleteView(DeleteView):
     model = Apparato
     success_url = reverse_lazy('device-list')  # Adjust name
@@ -165,6 +170,7 @@ class DeviceDeleteView(DeleteView):
     def delete(self, request, *args, **kwargs):
         return super().delete(request, *args, **kwargs) 
 
+@method_decorator(login_required, name='dispatch')
 class DeviceStatusBatchView(View):
     def get(self, request , *args, **kwargs):
         device_id = kwargs.get('device_id') or request.GET.get('device')
@@ -226,6 +232,7 @@ class DeviceStatusBatchView(View):
         except Exception:
             return "down"
 
+@method_decorator(login_required, name='dispatch')
 class DeviceListInventoryView(DeviceListView):
     template_name = 'Devices/device_inventory.html'
     def get_context_data(self, **kwargs):

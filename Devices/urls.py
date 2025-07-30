@@ -22,5 +22,5 @@ urlpatterns = [
     path('csv-import/', InterfaceCSVImportView.as_view(), name='csv-import-api'),
     path('interface-isolated/', InterfaceIsolatedView.as_view(), name='interface-isolated'),
     path('interface-isolation/', interface_isolation, name='interface-isolation'), 
-    path('interface-discovery/<int:device_id>', InterfaceDiscoveryView.as_view(), name='interface-discovery'),
+    path('interface-discovery/', InterfaceDiscoveryView.as_view(), name='interface-discovery'),
     ]

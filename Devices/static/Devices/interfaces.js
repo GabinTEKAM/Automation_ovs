@@ -24,17 +24,18 @@ document.addEventListener('DOMContentLoaded', function() {
     applyConfigBtn.addEventListener('click', applyConfiguration);
     document.getElementById('applyCsvBtn').addEventListener('click', applyValidCsvEntries);
     document.getElementById('resetConfigBtn').addEventListener('click', resetInterfaceConfig);
-    console.log("Device interfaces script loaded", deviceSelect.value);
+    
+    // Check if device is selected on page load
     if (deviceSelect.value) {
-        loadDeviceInterfaces(); // Manually call it on page load
+        loadDeviceInterfaces();
     }
-
 
     // Main functions
     async function loadDeviceInterfaces() {
         state.currentDevice = deviceSelect.value;
         if (!state.currentDevice) {
             interfaceConfigCard.style.display = 'none';
+            document.getElementById('noInterfacesCard')?.remove();
             return;
         }
 
@@ -44,12 +45,77 @@ document.addEventListener('DOMContentLoaded', function() {
             const data = await response.json();
             
             if (data.status === 'success') {
-                state.interfaces = data.interfaces;
-                state.vlans = data.vlans;
-                renderInterfaceTable();
-                interfaceConfigCard.style.display = 'block';
+                console.log('Device data loaded:', data);
+                state.interfaces = data.interfaces || [];
+                state.vlans = data.vlans || {};
+                
+                // Remove any existing "no interfaces" card
+                document.getElementById('noInterfacesCard')?.remove();
+                
+                if (state.interfaces.length > 0) {
+                    renderInterfaceTable();
+                    interfaceConfigCard.style.display = 'block';
+                    // Show CSV import section since we have interfaces
+                    document.querySelector('.csv-import-card').style.display = 'block';
+                } else {
+                    // Hide the interface config card and show "no interfaces" message
+                    interfaceConfigCard.style.display = 'none';
+                    // Hide CSV import section when no interfaces
+                    document.querySelector('.csv-import-card').style.display = 'none';
+                    
+                    // Create and show the "no interfaces" card
+                    const noInterfacesCard = document.createElement('div');
+                    noInterfacesCard.id = 'noInterfacesCard';
+                    noInterfacesCard.className = 'card mt-3';
+                    noInterfacesCard.innerHTML = `
+                        <div class="card-header bg-warning text-white">
+                            <h5><i class="fas fa-exclamation-triangle"></i> Interfaces Not Discovered</h5>
+                        </div>
+                        <div class="card-body">
+                            <p>This device's interfaces have not been discovered yet.</p>
+                            <button id="discoverInterfacesBtn" class="btn btn-primary">
+                                <i class="fas fa-search"></i> Discover Interfaces Now
+                            </button>
+                        </div>
+                    `;
+                    
+                    // Insert after the device selection card
+                    document.querySelector('.device-selection-card').after(noInterfacesCard);
+                    
+                    // Add event listener to the discover button
+                    document.getElementById('discoverInterfacesBtn')?.addEventListener('click', discoverInterfaces);
+                }
             } else {
                 showToast(data.message || 'Failed to load device data', 'danger');
+            }
+        } catch (error) {
+            showToast(`Network error: ${error.message}`, 'danger');
+        } finally {
+            hideLoading();
+        }
+    }
+
+    async function discoverInterfaces() {
+        if (!state.currentDevice) return;
+        
+        try {
+            showLoading();
+            const response = await fetch(`/api/interface-discovery/?device_id=${state.currentDevice}`, {
+                method: 'GET',
+                headers: {
+                    'X-CSRFToken': getCookie('csrftoken'),
+                    'Content-Type': 'application/json'
+                }
+            });
+            
+            const result = await response.json();
+            
+            if (result.status === 'success') {
+                showToast('Interface discovery initiated successfully!', 'success');
+                // Reload interfaces after a short delay to allow discovery to complete
+                setTimeout(loadDeviceInterfaces, 2000);
+            } else {
+                showToast(`Discovery failed: ${result.message}`, 'danger');
             }
         } catch (error) {
             showToast(`Network error: ${error.message}`, 'danger');
@@ -89,14 +155,13 @@ document.addEventListener('DOMContentLoaded', function() {
                         '<span class="badge bg-secondary">Not configured</span>'}
                 </td>
             </tr>`)
-    }).join('');
+        }).join('');
 
         // Add event listeners for real-time updates
         document.querySelectorAll('.vlan-select, .mode-select').forEach(select => {
             select.addEventListener('change', updateRowStatus);
         });
     }   
-
 
     function getCookie(name) {
         let cookieValue = null;

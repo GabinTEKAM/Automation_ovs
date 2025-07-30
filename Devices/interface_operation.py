@@ -1,3 +1,4 @@
+from django.shortcuts import redirect
 from django.views.generic import TemplateView
 from django.views import View
 from django.http import JsonResponse
@@ -5,7 +6,7 @@ from django.core.exceptions import ValidationError
 from .flows_utils import * 
 from django.utils.decorators import method_decorator
 from django.contrib.auth.decorators import login_required
-
+from .device_registrations_utils import collect_interfaces
 from Devices.Devices_connect import NetworkDevice 
 from .models import Apparato, Interfacce, VLAN
 import json
@@ -285,8 +286,8 @@ class InterfaceDiscoveryView(View):
                 return JsonResponse({'status': 'error', 'message': 'Only SSH devices supported'}, status=400)
             
             else:
-                collect_interfaces = collect_interfaces(request, device)
-                if not collect_interfaces[0]:
+                Interfaces = collect_interfaces(request, device)
+                if not Interfaces[0]:
                     return JsonResponse({'status': 'error', 'message': collect_interfaces[1]}, status=400)
                 
                 netdev = NetworkDevice({
@@ -316,7 +317,14 @@ class InterfaceDiscoveryView(View):
             netdev.create_vlan([{"vlan_id": vlan.vlan_number, "vlan_name": vlan.vlan_description}])
 
             
-            return JsonResponse({'status': 'success', 'interfaces': interfaces})
+            return redirect('interface-manager', device_id=device.id) 
             
         except Exception as e:
+            print(f"Error during interface discovery: {str(e)}")
+            if isinstance(e, Apparato.DoesNotExist):
+                return JsonResponse({'status': 'error', 'message': 'Device not found'}, status=404)
+            elif isinstance(e, ValidationError):
+                return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
+            else:
+                print(f"Unexpected error: {str(e)}")
             return JsonResponse({'status': 'error', 'message': str(e)}, status=400)

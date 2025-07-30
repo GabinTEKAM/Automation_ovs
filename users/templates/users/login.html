@@ -1,23 +1,64 @@
-{% extends 'base.html' %}
-{% block content %}
-  <div class="content-section">
-    <form method="POST">
-      {% csrf_token %}
-      <fieldset class="form-group">
-        <legend class="border-bottom mb-4">Log In</legend>
-        {{ form.as_p }}
-      </fieldset>
-      <div class="form-group">
-        <button class="btn btn-outline-info" type="submit">Login</button>
-        <small class="text-muted ml-2">
-          <a href="">Forgot Password?</a>
-        </small>
-      </div>
-    </form>
-    <div class="border-top pt-3">
-      <small class="text-muted">
-        Need An Account? <a class="ml-2" href="{% url 'register' %}">Sign Up Now</a>
-      </small>
+{% load static %}
+
+<!DOCTYPE html>
+<html lang="en" class="h-100">
+
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Focus - Bootstrap Admin Dashboard </title>
+    <!-- Favicon icon -->
+    <link href=" {% static '/css/style.css' %}" rel="stylesheet">
+
+</head>
+
+<body class="h-100">
+    <div class="authincation h-100">
+        <div class="container-fluid h-100">
+            <div class="row justify-content-center h-100 align-items-center">
+                <div class="col-md-6">
+                    <div class="authincation-content">
+                        <div class="row no-gutters">
+                            <div class="col-xl-12">
+                                <div class="auth-form">
+                                    <h4 class="text-center mb-4">Sign in your account</h4>
+                                    <form method="POST">
+                                        {% csrf_token %}
+                                        <fieldset class="form-group">
+                                            <legend class="border-bottom mb-4">Log In</legend>
+                                            {{ form.as_p }}
+                                        </fieldset>
+                                        <div class="form-group">
+                                            <button class="btn btn-outline-info" type="submit">Login</button>
+                                            <small class="text-muted ml-2">
+                                            <a href="">Forgot Password?</a>
+                                            </small>
+                                        </div>
+                                    </form>
+                                    <div class="border-top pt-3">
+                                        <small class="text-muted">
+                                            Need An Account? <a class="ml-2" href="{% url 'register' %}">Sign Up Now</a>
+                                        </small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
-  </div>
-{% endblock %}
+
+
+    <!--**********************************
+        Scripts
+    ***********************************-->
+    <!-- Required vendors -->
+    <script src="{% static '/vendor/global/global.min.js' %} "></script>
+    <script src="{% static '/js/quixnav-init.js' %} "></script>
+    <script src="{% static '/js/custom.min.js' %}"></script>
+
+</body>
+
+</html>

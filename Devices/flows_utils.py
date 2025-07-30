@@ -92,16 +92,8 @@ def get_port_number_by_name(nodes_data, node_id, port_name):
             for connector in node.get('node-connector', []):
                 if connector.get('flow-node-inventory:name') == port_name:
                     # Prefer to return the explicit port number if available
-                    port_number = connector.get('flow-node-inventory:port-number')
-                    if port_number is not None:
-                        print(f"Found port number {port_number} for {port_name} on node {node_id}")
-                        return port_number
-                    # Fallback to extracting from ID if port-number not available
-                    connector_id = connector.get('id')
-                    if connector_id and ':' in connector_id:
-                        port_from_id = connector_id.split(':')[-1]
-                        print(f"Using ID fallback - port number {port_from_id} for {port_name} on node {node_id}")
-                        return port_from_id
+                    port_number = connector.get('id')
+                    return port_number
     return None
 
 def add_isolation_vlan(node_id):
@@ -235,15 +227,14 @@ def add_vlan_flow(node_id, vlan_id, interface_name):
         print(f"Port {interface_name} not found on node {node_id}")
         return False
     
-    flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/0/flow/vlan-{vlan_id}"
-    print(f"Adding VLAN flow to node {node_id} for VLAN {vlan_id} on port {port_number}")
+    flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/0/flow/vlan-on-interface-{interface_name}"
     # Define the flow body with the VLAN configuration
     flow_body = {
         "flow": {
-            "id": f"vlan-{vlan_id}",
+            "id": f"vlan-on-interface-{interface_name}",
             "table_id": 0,
             "priority": 5000,
-            "flow-name": f"vlan-{vlan_id}",
+            "flow-name": f"vlan-on-interface-{interface_name}",
             "cookie": 1997,
             "match": {
                 "vlan-match": {
@@ -286,5 +277,6 @@ def add_vlan_flow(node_id, vlan_id, interface_name):
             "installHw": True
         }
     }
+    # Send the request to ODL
     send_odl_request("put", flow_url, data=flow_body)
     return True

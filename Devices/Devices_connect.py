@@ -253,6 +253,48 @@ class NetworkDevice:
                 interfaces.append(interface_name)
 
         return interfaces
+    
+    def get_port_from_mac(self, mac_address):
+        """
+        Get MAC address mapping using a template.
+
+        :param mac_address: str - The MAC address to query
+        """
+        context = {'mac_address': mac_address}
+
+        try:
+            commands = self.template_loader.render(
+                self.device_type,
+                'mac_address_mapping',
+                context
+            )
+            if not self.connection:
+                self.connect() 
+            output = self.connection.send_command(commands[0])
+            # Assuming the output is in a format that can be parsed
+
+            lines = output.splitlines()
+            for line in lines:
+                # Skip header or empty lines
+                if line.strip() == "" or line.startswith("Vlan") or line.startswith("-") or line.startswith("Mac Address Table"):
+                    continue
+                
+                parts = line.split()
+                if len(parts) >= 4:
+                    # Assuming the format is: Vlan Mac Address Type Ports
+                    vlan, mac, _, port = parts[0], parts[1], parts[2], parts[3]
+                    # Check if the MAC address matches 
+                    if mac.lower().strip() == mac_address.lower().strip():
+                        return port
+            return None
+
+        except Exception as e:
+            print(f"Failed to get MAC address mapping: {str(e)}")
+            raise
+        finally:
+            if self.connection:
+                self.disconnect()
+                
 
 
 device_params = {

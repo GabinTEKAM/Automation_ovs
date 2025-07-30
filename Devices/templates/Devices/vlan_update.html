@@ -3,7 +3,7 @@
 
 {% block content %}
 <div class="container mt-4">
-    <h2><i class="fas fa-edit me-2"></i>Modifier VLAN</h2>
+    <h2><i class="fas fa-edit me-2"></i>Update  VLAN</h2>
     <form method="post" class="mt-4">
     {% csrf_token %}
         {% if form.non_field_errors %}
@@ -13,7 +13,7 @@
     {% endif %}
 
     <div class="mb-3">
-        <label for="id_vlan_number" class="form-label">Numéro VLAN</label>
+        <label for="id_vlan_number" class="form-label"> VLAN number</label>
         {{ form.vlan_number }}
         {% if form.vlan_number.errors %}
             <div class="text-danger small">
@@ -33,10 +33,10 @@
     </div>
 
         <button type="submit" class="btn btn-success">
-            <i class="fas fa-save me-2"></i>Enregistrer
+            <i class="fas fa-save me-2"></i>Save  modifications
         </button>
         <a href="{% url 'vlan-list' %}?device={{ object.device.id }}" class="btn btn-secondary ms-2">
-            <i class="fas fa-arrow-left me-2"></i>Annuler
+            <i class="fas fa-arrow-left me-2"></i>Cancel
         </a>
     </form>
 </div>

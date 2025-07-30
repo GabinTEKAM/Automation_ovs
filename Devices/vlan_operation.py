@@ -143,7 +143,7 @@ class VlanListView(View):
         if not selected_device:
             vlans =Apparato.objects.all()
         else:
-            vlans = selected_device.vlans.all()
+            vlans = selected_device.vlans.all().exclude(vlan_description='security')
         context = {
             'selected_device': selected_device,
             'vlans': vlans,

@@ -253,3 +253,43 @@ class DeviceListInventoryView(DeviceListView):
         context['devices'] = formset_data 
         print(f"Device inventory context: {context['devices']}")
         return context
+
+@method_decorator(login_required, name='dispatch')
+class DeviceConfigCli(View):
+    def get(self, request, *args, **kwargs):
+        device_id = request.GET.get('device_id')
+        print(f"Fetching device config for ID: {device_id}")
+        if not device_id:
+            return JsonResponse({'error': 'Device ID is required'}, status=400)
+
+        device = Apparato.objects.filter(id=device_id).first()
+        if not device:
+            return JsonResponse({'error': 'Device not found'}, status=404)
+
+        try:
+            netdev = NetworkDevice({
+                "host": device.ip_address,
+                "device_type": device.device_type,
+                "username": device.ssh_username,
+                "password": device.decrypted_ssh_password,
+                "secret": device.decrypted_enable_password,
+            })
+            config = netdev.get_device_config()
+            print(f"Device config fetched for ID {device_id}: {config}")
+            return JsonResponse({'vlan_data': config[0], 'interfaces_data': config[1]}, status=200)
+        except Exception as e: 
+            print(f"Error fetching device config: {str(e)}")
+            print(f"Failed to fetch device config for ID {device_id}: {str(e)}")
+            return JsonResponse({'error': str(e)}, status=500)
+        
+@method_decorator(login_required, name='dispatch')
+class DeviceConfigDisplay(View):
+    template_name = 'devices/device_configuration.html'
+    
+    def get(self, request, *args, **kwargs):
+        """Handle GET requests - show the VLAN list"""
+        context = {
+            
+            'devices': Apparato.objects.all().exclude(protocol='OpenFlow').order_by('device_name'),
+        }
+        return render(request, self.template_name, context)

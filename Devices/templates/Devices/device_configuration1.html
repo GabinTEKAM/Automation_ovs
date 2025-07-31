@@ -1,0 +1,164 @@
+{% extends "index.html" %}
+{% load static %}
+
+{% block extra_head %}
+<link href="{% static 'devices/interfaces.css' %}" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+    .device-config-container {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 20px;
+    }
+    .device-config-table {
+        width: 100%;
+    }
+    .device-config-table th {
+        background-color: #f8f9fa;
+    }
+    .device-config-table td, .device-config-table th {
+        padding: 12px;
+        vertical-align: middle;
+    }
+    .vlan-container, .interface-container {
+        margin-top: 30px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="device-config-container">
+    <!-- Device selection form -->
+    <div class="card mb-4">
+        <div class="card-header bg-light">
+            <h5 class="mb-0"><i class="fas fa-server me-2"></i>Device Selection</h5>
+        </div>
+        <div class="card-body">
+            <form method="get" id="deviceSelectForm" class="row g-3 align-items-center">
+                <div class="col-md-10">
+                    <select id="deviceSelect" name="device" class="form-select" required>
+                        <option value="">-- Select device --</option>
+                        {% for device in devices %}
+                        <option value="{{ device.id }}" {% if device.id == selected_device.id %}selected{% endif %}>
+                            {{ device.device_name }} ({{ device.ip_address }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fas fa-sync-alt me-2"></i>Load
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {% if selected_device %}
+    <!-- Show VLAN and Interface Data -->
+    <div id="vlanContainer" class="vlan-container">
+        <h5><i class="fas fa-network-wired me-2"></i> VLANs Configuration</h5>
+        <table id="vlanTable" class="table table-hover">
+            <thead>
+                <tr>
+                    <th>VLAN ID</th>
+                    <th>Name</th>
+                    <th>Status</th>
+                    <th>Ports</th>
+                </tr>
+            </thead>
+            <tbody class="tbody">
+                <!-- VLAN data will be inserted here -->
+            </tbody>
+        </table>
+    </div>
+
+    <div id="interfaceContainer" class="interface-container">
+        <h5><i class="fas fa-plug me-2"></i> Interface Configuration</h5>
+        <table id="interfaceTable" class="table table-hover">
+            <thead>
+                <tr>
+                    <th>Interface Name</th>
+                    <th>Configuration</th>
+                </tr>
+            </thead>
+            <tbody>
+                <!-- Interface data will be inserted here -->
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// JavaScript to handle device selection and data fetching
+document.addEventListener('DOMContentLoaded', function() {
+    const deviceSelectForm = document.getElementById('deviceSelectForm');
+    const deviceSelect = document.getElementById('deviceSelect');
+    const vlanContainer = document.getElementById('vlanContainer');
+    const interfaceContainer = document.getElementById('interfaceContainer');
+    const vlanTableBody = document.getElementById('vlanTable').getElementsByTagName('tbody')[0];
+    const interfaceTableBody = document.getElementById('interfaceTable').getElementsByTagName('tbody')[0];
+
+    // Handle form submission
+    deviceSelectForm.addEventListener('submit', function(e) {
+        e.preventDefault(); // Prevent default form submission
+        
+        const deviceId = deviceSelect.value;
+        console.log('Selected Device ID:', deviceId);
+        
+        if (deviceId) {
+            fetch(`/api/device-config-cli/?device_id=${deviceId}`)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Network response was not ok');
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    console.log('Fetched Data:', data);
+                    // Clear existing data
+                    vlanTableBody.innerHTML = '';
+                    interfaceTableBody.innerHTML = '';
+
+                    if (data.vlan_data && data.vlan_data.length > 0) {
+                        data.vlan_data.forEach(vlan => {
+                            const row = document.createElement('tr');
+                            row.innerHTML = `
+                                <td>${vlan.id}</td>
+                                <td>${vlan.name}</td>
+                                <td>${vlan.status}</td>
+                                <td>${vlan.ports}</td>
+                            `;
+                            vlanTableBody.appendChild(row);
+                        });
+                    } else {
+                        vlanTableBody.innerHTML = '<tr><td colspan="4">No VLAN data available for this device.</td></tr>';
+                    }
+
+                    if (data.interfaces_data && data.interfaces_data.length > 0) {
+                        data.interfaces_data.forEach(intf => {
+                            const row = document.createElement('tr');
+                            row.innerHTML = `
+                                <td>${intf.name}</td>
+                                <td><pre>${intf.config}</pre></td>
+                            `;
+                            interfaceTableBody.appendChild(row);
+                        });
+                    } else {
+                        interfaceTableBody.innerHTML = '<tr><td colspan="2">No interface data available for this device.</td></tr>';
+                    }
+                })
+                .catch(error => {
+                    console.error('Error fetching device configuration:', error);
+                    alert('Failed to load configuration data: ' + error.message);
+                });
+        }
+    });
+});
+</script>
+{% endblock %}

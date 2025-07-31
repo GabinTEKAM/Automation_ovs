@@ -23,4 +23,6 @@ urlpatterns = [
     path('interface-isolated/', InterfaceIsolatedView.as_view(), name='interface-isolated'),
     path('interface-isolation/', interface_isolation, name='interface-isolation'), 
     path('interface-discovery/', InterfaceDiscoveryView.as_view(), name='interface-discovery'),
+    path('DeviceConfigDisplayView/', DeviceConfigDisplay.as_view(), name='device-config-display'),
+    path("device-config-cli/", DeviceConfigCli.as_view(), name="device-config-cli"),
     ]

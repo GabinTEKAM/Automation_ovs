@@ -4,7 +4,7 @@ from pathlib import Path
 from jinja2 import Environment, FileSystemLoader
 import time 
 import os
-
+import re
 class DeviceConnectionError(Exception):
     """Custom exception for connection failures"""
     pass
@@ -294,9 +294,153 @@ class NetworkDevice:
         finally:
             if self.connection:
                 self.disconnect()
+    
+    def get_device_config(self): 
+        """
+        Get device configuration using a template.
+        """
+        try:
+            commands = self.template_loader.render(
+                self.device_type,
+                "vlan_list",
+                context={}
+            )
+            if not self.connection:
+                self.connect()
+            vlan_list  = self.connection.send_command(commands[0])
+            vlan_list = self.parse_vlan_brief(vlan_list)
+            commands = self.template_loader.render(
+                self.device_type,
+                "interface_config",
+                context={}
+            )
+            running_config = self.connection.send_command(commands[0])
+            print("running config", running_config)
+            
+            # Parse the running config to extract interfaces
+            interfaces = self.parse_running_config(running_config) 
+            print("interfaces",  interfaces)
+            return vlan_list , interfaces
+        except Exception as e:
+            print(f"Failed to get device configuration: {str(e)}")
+            raise
+        finally:
+            if self.connection:
+                self.disconnect()
+    @staticmethod   
+    # def parse_vlan_brief(vlan_output):
+    #     """Parse 'show vlan brief' into structured data (only active VLANs)"""
+    #     vlans = []
+    #     for line in vlan_output.split('\n'):
+    #         line = line.strip()  # Remove leading/trailing whitespace
+    #         if not line:  # Skip empty lines
+    #             continue
+    #         # Check if line starts with a VLAN ID (digits)
+    #         if re.match(r'^\d+', line):
+    #             parts = re.split(r'\s+',  line.strip(), maxsplit=3)  # Split on 2+ spaces
+    #             print("parts", parts)
+    #             if len(parts) >= 3 and parts[2] == "active":
+    #                 vlan = {
+    #                     'id': parts[0],
+    #                     'name': parts[1],
+    #                     'status': parts[2],
+    #                     'ports': parts[3] if len(parts) > 3 else ''
+    #                 }
+    #                 vlans.append(vlan)
+    #     return vlans
+
+    def parse_vlan_brief( vlan_output):
+        """Parse 'show vlan brief' into structured data"""
+        vlans = []
+        for line in vlan_output.split('\n'):
+            if re.match(r'^\d+\s+\S+', line):  # Lines starting with VLAN ID
+                parts = re.split(r'\s+',  line.strip(), maxsplit=3)  # Split on 2+ spaces
+                if len(parts) >= 3 and parts[2]=='active':
+                    vlans.append({
+                        'id': parts[0],
+                        'name': parts[1],
+                        'status': parts[2],
+                        'ports': parts[3] if len(parts) > 3 else ''
+                    })
+        return vlans
+    
+    @staticmethod
+    # def parse_running_config( config_output):
+    #     """Extract interface configurations from running config"""
+    #     interfaces = []
+    #     current_interface = None
+    #     current_config = []
+    #     try: 
+        
+    #         for line in config_output.split('\n'):
+    #             if line.startswith('interface '):
+    #                 if current_interface:
+    #                     interfaces.append({
+    #                         'name': current_interface,
+    #                         'config': '\n'.join(current_config)
+    #                     })
+    #                 current_interface = line[10:].strip()
+    #                 current_config = [line]
+    #             elif current_interface:
+    #                 current_config.append(line)
+            
+    #         # Add the last interface
+    #         if current_interface:
+    #             interfaces.append({
+    #                 'name': current_interface,
+    #                 'config': '\n'.join(current_config)
+    #             })
+            
+    #         return interfaces 
+    #     except Exception as e: 
+    #         print('error', str(e))
+
+    def parse_running_config(config_output):
+        """Extract interface configurations from running config.
+        Stops collecting config for an interface when an empty line is encountered.
+        """
+        interfaces = []
+        current_interface = None
+        current_config = []
+        
+        try:
+            for line in config_output.split('\n'):
+                stripped_line = line.strip()
                 
-
-
+                # Case 1: New interface found
+                if line.startswith('interface '):
+                    if current_interface:  # Save the previous interface
+                        interfaces.append({
+                            'name': current_interface,
+                            'configuration': '\n'.join(current_config)
+                        })
+                    current_interface = line[10:].strip()
+                    current_config = [line]  # Reset config for the new interface
+                
+                # Case 2: Empty line marks end of current interface config
+                elif (not stripped_line and current_interface) or  (line.startswith('!') and current_interface  ):
+                    interfaces.append({
+                        'name': current_interface,
+                        'configuration': '\n'.join(current_config)
+                    })
+                    current_interface = None  # Reset to avoid further collection
+                
+                # Case 3: Non-empty line and inside an interface block
+                elif current_interface:
+                    current_config.append(line)
+            
+            # Add the last interface if config wasn't closed by an empty line
+            if current_interface:
+                interfaces.append({
+                    'name': current_interface,
+                    'configuration': '\n'.join(current_config)
+                })
+            print("interfaces", interfaces)
+            return interfaces
+        
+        except Exception as e:
+            print('Error:', str(e))
+            return []
 device_params = {
         "device_type":  "cisco_ios",
         "host": "192.168.50.227",

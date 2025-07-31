@@ -1,0 +1,221 @@
+{% extends "index.html" %}  <!-- Assuming you have a base template -->
+
+{% block content %}
+<div class="container mt-4">
+    <h2 class="mb-4">Device Configuration Viewer</h2>
+    
+    <!-- Device Selection Dropdown -->
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div class="form-group">
+                <label for="deviceSelect">Select a Device:</label>
+                <select class="form-control" id="deviceSelect">
+                    <option value="">-- Select a Device --</option>
+                    {% for device in devices %}
+                        <option value="{{ device.id }}">{{ device.name }} ({{ device.ip_address }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Loading Indicator -->
+    <div id="loadingIndicator" class="text-center mb-4" style="display: none;">
+        <div class="spinner-border text-primary" role="status">
+            <span class="sr-only">Loading...</span>
+        </div>
+        <p>Loading configuration...</p>
+    </div>
+    
+    <!-- Error Display -->
+    <div id="errorAlert" class="alert alert-danger" style="display: none;"></div>
+    
+    <!-- Configuration Display -->
+    <div id="configDisplay" style="display: none;">
+        <!-- VLAN Configuration Card -->
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">VLAN Configuration</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover">
+                        <thead class="thead-light">
+                            <tr>
+                                <th>VLAN ID</th>
+                                <th>Name</th>
+                                <th>Status</th>
+                                <th>Ports</th>
+                            </tr>
+                        </thead>
+                        <tbody id="vlanDataBody">
+                            <!-- VLAN data will be inserted here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Interfaces Configuration Card -->
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">Interfaces Configuration</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover">
+                        <thead class="thead-light">
+                            <tr>
+                                <th>Interface Name</th>
+                                <th>Configuration</th>
+                            </tr>
+                        </thead>
+                        <tbody id="interfaceDataBody">
+                            <!-- Interface data will be inserted here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Last Updated Info -->
+    <div id="lastUpdated" class="text-muted mt-3 small"></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+    // Cache elements
+    const $deviceSelect = $('#deviceSelect');
+    const $loadingIndicator = $('#loadingIndicator');
+    const $errorAlert = $('#errorAlert');
+    const $configDisplay = $('#configDisplay');
+    const $vlanDataBody = $('#vlanDataBody');
+    const $interfaceDataBody = $('#interfaceDataBody');
+    const $lastUpdated = $('#lastUpdated');
+    
+    // Variable to track current device to prevent duplicate requests
+    let currentDeviceId = null;
+    
+    // Device selection handler
+    $deviceSelect.on('change', function() {
+        const deviceId = $(this).val();
+        
+        // Don't do anything if no device selected or same device selected again
+        if (!deviceId || deviceId === currentDeviceId) {
+            return;
+        }
+        
+        currentDeviceId = deviceId;
+        
+        // Show loading, hide previous content and errors
+        $loadingIndicator.show();
+        $configDisplay.hide();
+        $errorAlert.hide();
+        
+        // Fetch device configuration
+        $.ajax({
+            url: `/api/device-config-cli/?device_id=${deviceId}`,
+            method: 'GET',
+            dataType: 'json',
+            success: function(data) {
+                // Process successful response
+                $loadingIndicator.hide();
+                console.log("data.vlan_data", data.vlan_data)
+                
+                // Render VLAN data
+                renderVlanData(data.vlan_data);
+                console.log("data.interfaces_data",  data.interfaces_data)
+                // Render interface data
+                renderInterfaceData(data.interfaces_data);
+                
+                // Show the configuration display
+                $configDisplay.fadeIn();
+                
+                // Update last updated timestamp
+                const now = new Date();
+                $lastUpdated.text(`Last updated: ${now.toLocaleString()}`);
+            },
+            error: function(xhr, status, error) {
+                // Handle errors
+                $loadingIndicator.hide();
+                
+                let errorMsg = 'An error occurred while fetching device configuration.';
+                if (xhr.responseJSON && xhr.responseJSON.error) {
+                    errorMsg = xhr.responseJSON.error;
+                } else if (error) {
+                    errorMsg = error;
+                }
+                
+                $errorAlert.text(errorMsg).fadeIn();
+                currentDeviceId = null;  // Reset to allow retry
+            }
+        });
+    });
+    
+    // Function to render VLAN data
+    function renderVlanData(vlanData) {
+        $vlanDataBody.empty();
+        
+        if (!vlanData || vlanData.length === 0) {
+            $vlanDataBody.append('<tr><td colspan="4" class="text-center">No VLAN data available</td></tr>');
+            return;
+        }
+        
+        vlanData.forEach(function(vlan) {
+            // Handle ports whether it's a string or array
+            let portsDisplay = '';
+            if (Array.isArray(vlan.ports)) {
+                portsDisplay = vlan.ports.join(', ');
+            } else if (typeof vlan.ports === 'string') {
+                portsDisplay = vlan.ports;
+            }
+            
+            $vlanDataBody.append(`
+                <tr>
+                    <td>${vlan.id || ''}</td>
+                    <td>${vlan.name || ''}</td>
+                    <td><span class="badge ${vlan.status === 'active' ? 'badge-success' : 'badge-secondary'}">${vlan.status || ''}</span></td>
+                    <td>${portsDisplay}</td>
+                </tr>
+            `);
+        });
+    }
+    
+    // Function to render interface data
+    function renderInterfaceData(interfaceData) {
+        $interfaceDataBody.empty();
+        
+        if (!interfaceData || interfaceData.length === 0) {
+            $interfaceDataBody.append('<tr><td colspan="2" class="text-center">No interface data available</td></tr>');
+            return;
+        }
+        
+        interfaceData.forEach(function(intf) {
+            // Format configuration as a list if it's an array
+            let configDisplay = intf.configuration;
+            if (Array.isArray(intf.configuration)) {
+                configDisplay = intf.configuration.map(item => `<li>${item}</li>`).join('');
+                configDisplay = `<ul>${configDisplay}</ul>`;
+            }
+            
+            $interfaceDataBody.append(`
+                <tr>
+                    <td>${intf.name || ''}</td>
+                    <td>${configDisplay || ''}</td>
+                </tr>
+            `);
+        });
+    }
+    
+    // Optional: Add a refresh button functionality
+    $(document).on('click', '#refreshButton', function() {
+        if (currentDeviceId) {
+            $deviceSelect.val(currentDeviceId).trigger('change');
+        }
+    });
+});
+</script>
+{% endblock %}

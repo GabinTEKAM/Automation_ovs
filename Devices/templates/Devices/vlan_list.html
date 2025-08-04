@@ -64,13 +64,13 @@
     <!-- Sélection du périphérique -->
     <div class="card mb-4">
         <div class="card-header bg-light">
-            <h5 class="mb-0"><i class="fas fa-server me-2"></i>Device Selection </h5>
+            <h5 class="mb-0"><i class="fas fa-server me-2"></i>Selezionare apparato</h5>
         </div>
         <div class="card-body">
             <form method="get" id="deviceSelectForm" class="row g-3 align-items-center">
                 <div class="col-md-10">
                     <select name="device" class="form-select" required>
-                        <option value="">-- Select Device--</option>
+                        <option value="">-- Seleziona apparato--</option>
                         {% for device in devices %}
                         <option value="{{ device.id }}" {% if device.id == selected_device.id %}selected{% endif %}>
                             {{ device.device_name }} ({{ device.ip_address }})
@@ -80,7 +80,7 @@
                 </div>
                 <div class="col-md-2">
                     <button type="submit" class="btn btn-primary w-100">
-                        <i class="fas fa-sync-alt me-2"></i>Load
+                        <i class="fas fa-sync-alt me-2"></i>Carica
                     </button>
                 </div>
             </form>
@@ -104,10 +104,10 @@
     <!-- Gestion des VLANs -->
     <div class="card">
         <div class="card-header bg-light d-flex justify-content-between align-items-center">
-            <h5 class="mb-0"><i class="fas fa-network-wired me-2"></i> VLANs configurations</h5>
+            <h5 class="mb-0"><i class="fas fa-network-wired me-2"></i> Configurazione  VLAN</h5>
             <div>
                 <a href="{% url 'create-vlan' selected_device.id %}" class="btn btn-primary me-2" id="addVlanBtn">
-                    <i class="fas fa-plus me-2"></i>Add VLAN
+                    <i class="fas fa-plus me-2"></i>Aggiungi VLAN
                 </a>
             </div>
         </div>
@@ -122,9 +122,9 @@
                     <table class="table table-hover vlan-table">
                         <thead>
                             <tr>
-                                <th> VLAN number</th>
-                                <th>Description</th>
-                                <th width="120">Actions</th>
+                                <th> VLAN_ID</th>
+                                <th>Descrizione</th>
+                                <th width="120">Azioni</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -150,14 +150,14 @@
                     <div class="modal-dialog">
                         <div class="modal-content">
                         <div class="modal-header">
-                            <h5 class="modal-title">Confirm Delete</h5>
+                            <h5 class="modal-title">Eliminazione VLAN</h5>
                         </div>
                         <div class="modal-body">
-                            Are you sure you want to delete VLAN <strong id="vlan-number-placeholder"></strong>?
+                            Sei sicuro  di  voler cancellare la  VLAN <strong id="vlan-number-placeholder"></strong>?
                         </div>
                         <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                            <button id="confirmDeleteBtn" class="btn btn-danger">Delete</button>
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">NO </button>
+                            <button id="confirmDeleteBtn" class="btn btn-danger">Si, cancella  </button>
                         </div>
                         </div>
                     </div>
@@ -171,11 +171,10 @@
                     <div class="no-vlans-icon">
                         <i class="fas fa-network-wired"></i>
                     </div>
-                    <h4 class="mb-3">VLANs not found on this device </h4>
-                    <p class="text-muted mb-4">start  By adding  VLANs to this device </p>
-                    <a href="{% url 'create-vlan' selected_device.id %}" class="btn btn-primary me-2" id="addVlanBtn">
+                    <h4 class="mb-3">Per  l'apparato selezionato  non è ancora  stata definita  alcuna VLAN</h4>
+                    {% comment %} <a href="{% url 'create-vlan' selected_device.id %}" class="btn btn-primary me-2" id="addVlanBtn">
                         <i class="fas fa-plus me-2"></i>Add VLANs
-                    </a>
+                    </a> {% endcomment %}
                 </div>                
             {% endif %}
         </div>

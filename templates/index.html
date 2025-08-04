@@ -1,7 +1,7 @@
 {%  load static %}
 
 <!DOCTYPE html>
-<html lang="en">
+<html lang="it">
 
 <head>
     <meta charset="utf-8">
@@ -142,7 +142,7 @@
                         <ul aria-expanded="false">
                             <li><a href="{%url 'device-list' %}">Lista Apparati</a></li>
                             <li><a href="{% url 'device-config' %}">Aggiungi Apparato</a></li>
-                            <li><a href="{% url 'device-inventory' %}">Inventory</a></li>
+                            <li><a href="{% url 'device-inventory' %}">Stato Configurazione apparato</a></li>
                         </ul>
                     </li>
                     <li class="nav-label"></li>
@@ -150,8 +150,8 @@
                                 class="icon icon-app-store"></i><span class="nav-text">Configurazione Apparati</span></a>
                         <ul aria-expanded="false">
                             <li><a href="{% url 'create-vlan' %}">Creazione VLAN</a></li>
-                            <li><a href="{% url 'vlan-list' %}">List VLAN</a></li>
-                            <li><a href="{% url 'interface-manager' %}">Assegnazione-VLAN</a></li>
+                            <li><a href="{% url 'vlan-list' %}">Elenco VLAN</a></li>
+                            <li><a href="{% url 'interface-manager' %}">Assegnazione-VLAN/Interfacce</a></li>
                             <li><a href="{% url  'device-config-display' %}">Show Device Config</a></li>
                             <li><a href="./app-calender.html">Altre  Configurazione</a></li>
                         </ul>
@@ -164,7 +164,7 @@
                     <li><a class="has-arrow" href="javascript:void()" aria-expanded="false"><i
                                 class="icon icon-form"></i><span class="nav-text">Gestione Utenti</span></a>
                         <ul aria-expanded="false">
-                            <li><a href="./form-element.html">Form Elements</a></li>
+                            <li><a href="{% url 'register' %<}">Registrazione Utente</a></li>
                             <li><a href="./form-wizard.html">Wizard</a></li>
                     </li>
                     

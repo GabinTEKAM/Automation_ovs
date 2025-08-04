@@ -5,13 +5,14 @@ from .forms import CustomUserCreationForm
 
 @login_required
 def profile(request):
+    print("user",  request.user,  request.user.first_name)
     return render(request, 'users/profile.html', {
         'user': request.user
     })
 
 
 # views.py
-
+@login_required
 def register(request):
     if request.method == 'POST':
         form = CustomUserCreationForm(request.POST)
@@ -22,4 +23,7 @@ def register(request):
             return redirect('login')
     else:
         form = CustomUserCreationForm()
-    return render(request, 'users/register.html', {'form': form})
+    return render(request, 'users/register.html', {'form': form}) 
+
+ 
+

@@ -17,28 +17,30 @@
     <!-- Interface Configuration Section -->
     <div class="card interface-config-card" id="interfaceConfigCard" >
         <div class="card-header d-flex justify-content-between align-items-center">
-            <h5><i class="fas fa-network-wired"></i> Interfaces isolated</h5>
+            <h5><i class="fas fa-network-wired"></i> Interfacce Isolate</h5>
         </div>
         <div class="card-body">
             <div class="table-responsive">
                 <table class="table table-hover" id="interfaceTable">
                     <thead>
                         <tr>
-                            <th>Interface Name  </th>
                             <th>Hostname</th>
-                            <th>Isolation date</th>
-                            <th>Action </th>
+                            <th>ip address  </th>
+                            <th>Interfaccia </th>
+                            <th>Data d'isolazione</th>
+                            <th>Ripristina Interfaccia </th>
                         </tr>
                     </thead>
                     <tbody id="interfaceTableBody"> 
                         {% for interface in interfaces %}
                         <tr>
+                            <td> {{interface.device__device_name}} </td>
+                            <td> {{interface.device__ip_address}} </td>  
                             <td> {{interface.interface_name}} </td>  
-                            <td> {{interface.device__device_name}} </td>  
                             <td> {{interface.isolation_date|date:"d-M-Y H:i:s"}} </td> 
                             <td> 
                                 <button class="btn btn-success applyConfigBtn" data-interface='{{interface.id}}'>
-                                    <i class="fas fa-sync"></i> Apply Configuration
+                                    <i class="fas fa-sync"></i> Ripristina
                                 </button>
                             </td> 
                         </tr>

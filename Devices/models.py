@@ -129,18 +129,22 @@ class Apparato(models.Model):
                     Q(vlan_count__gte=2) &
                     Q(valid_vlan=False),
                     then=Value("Partial Config")
+                    # then=Value("Parzialmente configurato")
                 ),
                 When(interface_count=0, then=Value("No interfaces discovered")),
+                # When(interface_count=0, then=Value("Interfacce Apparato non rilevate")),
                 When(
                     Q(interface_count__gt=0) &
                     (Q(vlan_count__lt=2) | Q(valid_vlan=False)),
                     then=Value("Not configured")
+                    # then=Value("Non  Configurato")
                 ),
                 When(
                     Q(interface_count__gt=0) &
                     Q(vlan_count__gte=2) &
                     Q(valid_vlan=True),
                     then=Value("Configured")
+                    # then=Value("Configurato")
                 ),
                 default=Value("Unknown"),
                 output_field=CharField()

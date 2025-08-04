@@ -14,11 +14,11 @@
     <!-- Device Selection Section -->
     <div class="card device-selection-card">
         <div class="card-header">
-            <h5><i class="fas fa-server"></i> Device Selection</h5>
+            <h5><i class="fas fa-server"></i> Selezionare apparato</h5>
         </div>
         <div class="card-body">
             <select id="deviceSelect" class="form-select">
-                <option value="">-- Select Device --</option>
+                <option value="">-- Seleziona Apparato --</option>
                 {% for device in devices %}
                 <option value="{{ device.id }}" {% if device.id == selected_device %}selected{% endif %}>{{ device.device_name }} ({{ device.ip_address }})</option>
                 {% endfor %}
@@ -27,7 +27,7 @@
     </div>
 
     <!-- CSV Import Section -->
-    <div class="card csv-import-card">
+    <div class="card csv-import-card" id="CSV_Card" style="display:none;">
         <div class="card-header">
             <h5><i class="fas fa-file-import"></i> CSV Import</h5>
         </div>
@@ -49,13 +49,13 @@
     <!-- Interface Configuration Section -->
     <div class="card interface-config-card" id="interfaceConfigCard" style="display:none;">
         <div class="card-header d-flex justify-content-between align-items-center">
-            <h5><i class="fas fa-network-wired"></i> Interface Configuration</h5>
-            <button id="resetConfigBtn" class="btn btn-outline-danger">
+            <h5><i class="fas fa-network-wired"></i>  Configurazione  Interfacce</h5>
+            {% comment %} <button id="resetConfigBtn" class="btn btn-outline-danger">
                 <i class="fas fa-undo"></i> Reset Changes
-            </button>
+            </button> {% endcomment %}
 
             <button id="applyConfigBtn" class="btn btn-success">
-                <i class="fas fa-paper-plane"></i> Apply Configuration
+                <i class="fas fa-paper-plane"></i> Salva 
             </button>
         </div>
         <div class="card-body">
@@ -63,8 +63,8 @@
                 <table class="table table-hover" id="interfaceTable">
                     <thead>
                         <tr>
-                            <th>Interface</th>
-                            <th>VLAN</th>
+                            <th>Interfaccia</th>
+                            <th>VLAN_ID</th>
                             <th>Mode</th>
                             <th>Status</th>
                         </tr>
@@ -81,18 +81,18 @@
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title"><i class="fas fa-search"></i> CSV Import Preview</h5>
+                <h5 class="modal-title"><i class="fas fa-search"></i> Dati file</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
                 <div class="alert alert-info">
-                    <i class="fas fa-info-circle"></i> The following changes will be applied:
+                    <i class="fas fa-info-circle"></i> righe  da  importare
                 </div>
                 <table class="table table-bordered">
                     <thead>
                         <tr>
-                            <th>CSV Interface</th>
-                            <th>Matched Interface</th>
+                            <th>Interfaccia</th>
+                            <th>Interfaccia  Trovata</th>
                             <th>VLAN</th>
                             <th>Mode</th>
                             <th>Status</th>
@@ -103,10 +103,10 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                    <i class="fas fa-times"></i> Cancel
+                    <i class="fas fa-times"></i> No
                 </button>
                 <button type="button" class="btn btn-primary" id="applyCsvBtn">
-                    <i class="fas fa-check"></i> Apply Valid Entries
+                    <i class="fas fa-check"></i> Importa righe
                 </button>
             </div>
         </div>
@@ -127,7 +127,7 @@
 <!-- Loading Overlay -->
 <div id="loadingOverlay" class="loading-overlay">
     <div class="spinner-border text-primary" role="status">
-        <span class="visually-hidden">Loading...</span>
+        <span class="visually-hidden">Caricamento...</span>
     </div>
 </div>
 {% endblock %}

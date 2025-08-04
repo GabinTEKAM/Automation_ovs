@@ -3,6 +3,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // Initialize components
     const deviceSelect = document.getElementById('deviceSelect');
     const csvImportForm = document.getElementById('csvImportForm');
+    const csvCard = document.getElementById('csvCard');
     const interfaceConfigCard = document.getElementById('interfaceConfigCard');
     const interfaceTableBody = document.getElementById('interfaceTableBody');
     const applyConfigBtn = document.getElementById('applyConfigBtn');
@@ -35,6 +36,7 @@ document.addEventListener('DOMContentLoaded', function() {
         state.currentDevice = deviceSelect.value;
         if (!state.currentDevice) {
             interfaceConfigCard.style.display = 'none';
+            csvCard.style.display = "none";
             document.getElementById('noInterfacesCard')?.remove();
             return;
         }
@@ -45,7 +47,6 @@ document.addEventListener('DOMContentLoaded', function() {
             const data = await response.json();
             
             if (data.status === 'success') {
-                console.log('Device data loaded:', data);
                 state.interfaces = data.interfaces || [];
                 state.vlans = data.vlans || {};
                 
@@ -69,12 +70,11 @@ document.addEventListener('DOMContentLoaded', function() {
                     noInterfacesCard.className = 'card mt-3';
                     noInterfacesCard.innerHTML = `
                         <div class="card-header bg-warning text-white">
-                            <h5><i class="fas fa-exclamation-triangle"></i> Interfaces Not Discovered</h5>
+                            <h5><i class="fas fa-exclamation-triangle"></i> Interfacce Apparato  non rilevate </h5>
                         </div>
                         <div class="card-body">
-                            <p>This device's interfaces have not been discovered yet.</p>
                             <button id="discoverInterfacesBtn" class="btn btn-primary">
-                                <i class="fas fa-search"></i> Discover Interfaces Now
+                                <i class="fas fa-search"></i> Esegui Discovery Interfacce 
                             </button>
                         </div>
                     `;
@@ -152,7 +152,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 <td class="status-cell">
                     ${intf.vlan && intf.mode ? 
                         `<span class="badge bg-success">${intf.mode} (VLAN ${state.vlans[intf.vlan]})</span>` : 
-                        '<span class="badge bg-secondary">Not configured</span>'}
+                        '<span class="badge bg-secondary">Non configurato</span>'}
                 </td>
             </tr>`)
         }).join('');

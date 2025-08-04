@@ -52,15 +52,15 @@
     <!-- CSV Import Card -->
     <div class="card mb-4">
         <div class="card-header">
-            <h5><i class="fas fa-file-import me-2"></i>CSV Import</h5>
+            <h5><i class="fas fa-file-import me-2"></i>Caricamento dati da CSV</h5>
         </div>
         <div class="card-body">
-            <form id="csvImportForm" enctype="multipart/form-data">
+            <form id="csvImportForm" enctype="multipart/form-data" lang='it'>
                 {% csrf_token %}
                 <div class="input-group mb-3">
-                    <input type="file" class="form-control" name="csv_file" accept=".csv" required>
+                    <input type="file" class="form-control" name="csv_file" accept=".csv" required lang="it">
                     <button class="btn btn-primary" type="submit">
-                        <i class="fas fa-upload me-2"></i>Import CSV
+                        <i class="fas fa-upload me-2"></i>Visualiza  dati file 
                     </button>
                 </div>
                 <small class="text-muted">
@@ -73,13 +73,13 @@
     <!-- Device Registration Form -->
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center">
-            <h5><i class="fas fa-server me-2"></i>Device Registration</h5>
+            <h5><i class="fas fa-server me-2"></i> Registrazione Nuovo  Apparato</h5>
             <div>
                 <button type="button" class="btn btn-success me-2" id="saveBtn">
-                    <i class="fas fa-save me-2"></i>Save Configuration
+                    <i class="fas fa-save me-2"></i>Salva
                 </button>
                 <button type="button" class="btn btn-secondary" id="addFormBtn">
-                    <i class="fas fa-plus me-2"></i>Add Device
+                    <i class="fas fa-plus me-2"></i>Aggiungi riga 
                 </button>
             </div>
         </div>
@@ -93,15 +93,16 @@
                     <table class="table verticle-middle table-hover form-table table-responsive-sm" id="deviceTable">
                         <thead class="table-light">
                             <tr>
-                                <th scope="col" class="required-field">Device Name</th>
+                                <th scope="col" class="required-field">Hostname</th>
                                 <th scope="col" class="required-field">IP Address</th>
-                                <th scope="col"  >Type</th>
-                                <th scope="col" class="required-field">Protocol</th>
+                                <th scope="col" class="required-field">Gestione</th>
                                 <th scope="col" class="required-field">Layer</th>
+                                <th scope="col"  >Tipologia</th>
+                                
                                 <th scope="col">SSH Username</th>
                                 <th scope="col">SSH Password</th>
                                 <th scope="col">Enable Password</th>
-                                <th scope="col">Actions</th>
+                                <th scope="col">Elimina riga</th>
                             </tr>
                         </thead>
                         <tbody id="formsContainer">
@@ -110,9 +111,10 @@
                                 data-form-id="{{ form.prefix }}">
                                 <td>{{ form.device_name }}{{ form.device_name.errors }}</td>
                                 <td>{{ form.ip_address }}{{ form.ip_address.errors }}</td>
-                                <td>{{ form.device_type }}{{ form.device_type.errors }}</td>
                                 <td>{{ form.protocol }}{{ form.protocol.errors }}</td>
                                 <td>{{ form.device_layer }}{{ form.device_layer.errors }}</td>
+                                <td>{{ form.device_type }}{{ form.device_type.errors }}</td>
+                                
                                 <td>{{ form.ssh_username }}{{ form.ssh_username.errors }}</td>
                                 <td>{{ form.ssh_password }}{{ form.ssh_password.errors }}</td>
                                 <td>{{ form.enable_password }}{{ form.enable_password.errors }}</td>
@@ -138,14 +140,14 @@
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">CSV Import Preview</h5>
+                <h5 class="modal-title">Dati file </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
                 <table class="table">
                     <thead>
                         <tr>
-                            <th>Device Name</th>
+                            <th>Hostname</th>
                             <th>IP Address</th>
                             <th>Status</th>
                         </tr>
@@ -154,8 +156,8 @@
                 </table>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-primary" id="confirmImportBtn">Import Valid Rows</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Chiudi</button>
+                <button type="button" class="btn btn-primary" id="confirmImportBtn">Importa Righe</button>
             </div>
         </div>
     </div>
@@ -441,7 +443,7 @@ document.addEventListener('DOMContentLoaded', function() {
             row.innerHTML = `
                 <td>${device.device_name || ''}</td>
                 <td>${device.ip_address || ''}</td>
-                <td>${isValid ? '✅ Valid' : '⚠️ Check required fields'}</td>
+                <td>${isValid ? '✅ Valido' : '⚠️Formatto record  da verificare'}</td>
             `;
             previewBody.appendChild(row);
         });

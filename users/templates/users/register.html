@@ -1,82 +1,49 @@
+{% extends "index.html" %}
 {% load static %}
-<!DOCTYPE html>
-<html lang="en" class="h-100">
 
-<head>
-    <meta charset="utf-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Focus - Bootstrap Admin Dashboard </title>
-    <!-- Favicon icon -->
-    <link href=" {% static '/css/style.css' %}" rel="stylesheet">
+{% block content %}
 
-</head>
 
-<body class="h-100">
-    <div class="authincation h-100">
-        <div class="container-fluid h-100">
-            <div class="row justify-content-center h-100 align-items-center">
-                <div class="col-md-6">
-                    <div class="authincation-content">
-                        <div class="row no-gutters">
-                            <div class="col-xl-12">
-                                <div class="auth-form">
-                                    <h4 class="text-center mb-4">Sign up your account</h4>
-                                        <form method="POST">
-                                            {% csrf_token %}
-                                            <fieldset class="form-group">
-                                                <div class="form-group">
-                                                <label for="id_first_name">First Name</label>
-                                                {{ form.first_name }}
-                                                {{ form.first_name.errors }}
-                                                </div>
-                                                
-                                                <div class="form-group">
-                                                <label for="id_surname">Surname</label>
-                                                {{ form.surname }}
-                                                {{ form.surname.errors }}
-                                                </div>
-                                                
-                                                <div class="form-group">
-                                                <label for="id_email">Email</label>
-                                                {{ form.email }}
-                                                {{ form.email.errors }}
-                                                </div>
-                                                
-                                                <div class="form-group">
-                                                <label for="id_password1">Password</label>
-                                                {{ form.password1 }}
-                                                {{ form.password1.errors }}
-                                                </div>
-                                                
-                                                <div class="form-group">
-                                                <label for="id_password2">Confirm Password</label>
-                                                {{ form.password2 }}
-                                                {{ form.password2.errors }}
-                                                </div>
-                                                
-                                            </fieldset>
-                                            <div class="form-group">
-                                                <button class="btn btn-outline-info" type="submit">Sign Up</button>
-                                            </div>
-                                        </form>
 
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+    <h4 class="text-center mb-4">Registrazione  Utente</h4>
+    <form method="POST">
+        {% csrf_token %}
+        <fieldset class="form-group">
+            <div class="form-group">
+            <label for="id_first_name">Nome</label>
+            {{ form.first_name }}
+            {{ form.first_name.errors }}
             </div>
+            
+            <div class="form-group">
+            <label for="id_surname">Cognome</label>
+            {{ form.surname }}
+            {{ form.surname.errors }}
+            </div>
+            
+            <div class="form-group">
+            <label for="id_email">Email</label>
+            {{ form.email }}
+            {{ form.email.errors }}
+            </div>
+            
+            <div class="form-group">
+            <label for="id_password1">Password</label>
+            {{ form.password1 }}
+            {{ form.password1.errors }}
+            </div>
+            
+            <div class="form-group">
+            <label for="id_password2">Confirm Password</label>
+            {{ form.password2 }}
+            {{ form.password2.errors }}
+            </div>
+            
+        </fieldset>
+        <div class="form-group">
+            <button class="btn btn-outline-info" type="submit">Salva</button>
         </div>
-    </div>
+    </form>
 
-    <!--**********************************
-        Scripts
-    ***********************************-->
-    <!-- Required vendors -->
-    <script src=" {% static '/vendor/global/global.min.js' %} "></script>
-    <script src="{% static '/js/quixnav-init.js' %}"></script>
-    <!--endRemoveIf(production)-->
-</body>
-
-</html>
+                        
+{% endblock content %}

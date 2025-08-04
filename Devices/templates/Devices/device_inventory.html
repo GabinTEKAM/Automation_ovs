@@ -15,10 +15,10 @@
     <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
         <div>
             <i class="fas fa-list me-2"></i>
-            <strong>Registered Devices</strong>
+            <strong>Apparati registrati</strong>
         </div>
         <a href="{% url 'device-config' %}" class="btn btn-sm btn-success">
-            <i class="fas fa-plus-circle"></i> Add Device
+            <i class="fas fa-plus-circle"></i> Aggiungi Apparato
         </a>
     </div>
 
@@ -27,12 +27,12 @@
             <table class="table table-striped table-hover mb-0">
                 <thead class="table-light">
                     <tr>
-                        <th><i class="fas fa-server"></i> Name</th>
+                        <th><i class="fas fa-server"></i> Hostname</th>
                         <th><i class="fas fa-network-wired"></i> IP Address</th>
-                        <th><i class="fas fa-plug "></i> Protocol</th>
-                        <th><i class="fas fa-signal"></i> Status</th>
-                        <th><i class="fas fa-sliders-h"></i> Config-state</th>
-                        <th class="text-end"><i class="fas fa-cog"></i> Actions</th>
+                        <th><i class="fas fa-plug "></i> Gestione</th>
+                        <th><i class="fas fa-signal"></i> Raggiungibilità</th>
+                        <th><i class="fas fa-sliders-h"></i> Stato Configurazione</th>
+                        <th class="text-end"><i class="fas fa-cog"></i> Azioni</th>
                     </tr>
                 </thead>
                 <tbody id="device-table-body">
@@ -110,20 +110,20 @@ document.addEventListener("DOMContentLoaded", function() {
             } else if (configState === "Not configured" && device.status === "up") {
                 actionCell.innerHTML = `
                      <a href="${vlanConfigUrl.replace('__DEVICE_ID__', device.id)}" class="btn btn-sm btn-warning">
-                        <i class="fas fa-network-wired"></i> VLAN Config
+                        <i class="fas fa-network-wired"></i> Configurazione VLAN
                     </a>
                 `;
             } else if (configState === "No interfaces discovered" && device.status === "up") {
                 actionCell.innerHTML = `
                     <a href="${discoverInterfacesUrl}?device_id=${device.id}" class="btn btn-sm btn-info"> 
-                        <i class="fas fa-search"></i> Discover Interfaces
+                        <i class="fas fa-search"></i> Discovery Interfacce 
                     </a>
                 `;
             } 
             else if (configState === "Partial Config" && device.status === "up") {
                 actionCell.innerHTML = `
                     <a href="${assignVlanUrl.replace('__DEVICE_ID__', device.id)}" class="btn btn-sm btn-warning">
-                        <i class="fas fa-network-wired"></i> Assign VLANs to Interfaces
+                        <i class="fas fa-network-wired"></i> Assignazione VLAN/Interfacce
                     </a>                   
                 `;
             }

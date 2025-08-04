@@ -12,7 +12,7 @@
                 <select class="form-control" id="deviceSelect">
                     <option value="">-- Select a Device --</option>
                     {% for device in devices %}
-                        <option value="{{ device.id }}">{{ device.name }} ({{ device.ip_address }})</option>
+                        <option value="{{ device.id }}">{{ device.device_name }} ({{ device.ip_address }})</option>
                     {% endfor %}
                 </select>
             </div>
@@ -43,9 +43,8 @@
                         <thead class="thead-light">
                             <tr>
                                 <th>VLAN ID</th>
-                                <th>Name</th>
-                                <th>Status</th>
-                                <th>Ports</th>
+                                <th>Nome</th>
+                                <th>Interfacce</th>
                             </tr>
                         </thead>
                         <tbody id="vlanDataBody">
@@ -177,7 +176,6 @@ $(document).ready(function() {
                 <tr>
                     <td>${vlan.id || ''}</td>
                     <td>${vlan.name || ''}</td>
-                    <td><span class="badge ${vlan.status === 'active' ? 'badge-success' : 'badge-secondary'}">${vlan.status || ''}</span></td>
                     <td>${portsDisplay}</td>
                 </tr>
             `);

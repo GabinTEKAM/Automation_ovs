@@ -19,7 +19,7 @@ class InterfaceIsolatedView(View):
     template_name = 'Devices/interfaces_isolated.html'
     
     def get(self, request):
-        interfaces = Interfacce.objects.all().filter(is_isolated=True).values('id', 'device_id', 'device__device_name', 'isolation_date', 'interface_name')
+        interfaces = Interfacce.objects.all().filter(is_isolated=True).values('id', 'device_id', 'device__device_name', 'isolation_date', 'interface_name', "device__ip_address")
         return render(request, self.template_name, {'interfaces': interfaces}) 
     
     def  post(self, request): 

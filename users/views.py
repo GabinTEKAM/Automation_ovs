@@ -12,7 +12,7 @@ def profile(request):
 
 
 # views.py
-@login_required
+# @login_required
 def register(request):
     if request.method == 'POST':
         form = CustomUserCreationForm(request.POST)

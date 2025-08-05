@@ -60,6 +60,8 @@ class VlanForm(forms.ModelForm):
                 raise ValidationError('vlan_number', "This field is required.")
             if not vlan_description:
                 raise  ValidationError('vlan_description', "This field is required.")
+            if vlan_number > 4094:
+                raise ValidationError('vlan_number', "vlan number should be  between  2 and  4093")
         
         return cleaned_data 
 

@@ -152,28 +152,84 @@ class VlanListView(View):
         return render(request, self.template_name, context)
 
 @method_decorator(login_required, name='dispatch')
+# class VlanUpdateView(UpdateView):
+#     model = VLAN
+#     form_class = VlanForm
+#     template_name = 'devices/vlan_update.html'
+#     def get_success_url(self):
+#         # Redirect to the VLAN list for the same device
+#         return reverse('vlan-list') + f'?device={self.object.device.id}'
+    
+#     def form_valid(self, form):
+#         response = super().form_valid(form)  # Save to DB first
+
+#         vlan = self.object
+#         device = vlan.device
+
+#         if device.protocol == 'SSH':
+#             try:
+#                 netdev = device_class(device)
+#                 # Push the updated VLAN to the device
+#                 netdev.create_vlan([{'vlan_id': vlan.vlan_number, 'vlan_name': vlan.vlan_description}])
+#             except Exception as e:
+#                 messages.warning(self.request, f"VLAN saved, but SSH failed: {str(e)}")
+#         return response
+
+# views.py (updated for modal support)
+@method_decorator(login_required, name='dispatch')
 class VlanUpdateView(UpdateView):
     model = VLAN
     form_class = VlanForm
-    template_name = 'devices/vlan_update.html'
-    def get_success_url(self):
-        # Redirect to the VLAN list for the same device
-        return reverse('vlan-list') + f'?device={self.object.device.id}'
     
+    def post(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        print("self.object", self.object)
+        form = self.get_form()
+        
+        if form.is_valid():
+            return self.form_valid(form)
+        else:
+            return self.form_invalid(form)
+
     def form_valid(self, form):
-        response = super().form_valid(form)  # Save to DB first
+        self.object = form.save()
+        device = self.object.device
+        warning_message = None
+        
+        # if device.protocol == 'SSH':
+        #     try:
+        #         netdev = device_class(device)
+        #         netdev.create_vlan([{
+        #             'vlan_id': self.object.vlan_number, 
+        #             'vlan_name': self.object.vlan_description
+        #         }])
+        #     except Exception as e:
+        #         warning_message = f"VLAN saved, but SSH failed: {str(e)}"
+        
+        if self.request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            response_data = {
+                'success': True,
+                'message': 'VLAN updated successfully',
+                'warning': warning_message,
+                'redirect_url': reverse('vlan-list') + f'?device={self.object.device.id}'
+            }
+            return JsonResponse(response_data)
+        else:
+            if warning_message:
+                messages.warning(self.request, warning_message)
+            return super().form_valid(form)
 
-        vlan = self.object
-        device = vlan.device
+    def form_invalid(self, form):
+        if self.request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({
+                'success': False,
+                'errors': form.errors.get_json_data()
+            }, status=400)
+        else:
+            return super().form_invalid(form)
 
-        if device.protocol == 'SSH':
-            try:
-                netdev = device_class(device)
-                # Push the updated VLAN to the device
-                netdev.create_vlan([{'vlan_id': vlan.vlan_number, 'vlan_name': vlan.vlan_description}])
-            except Exception as e:
-                messages.warning(self.request, f"VLAN saved, but SSH failed: {str(e)}")
-        return response
+    def get_success_url(self):
+        return reverse('vlan-list') + f'?device={self.object.device.id}'
 
 
 

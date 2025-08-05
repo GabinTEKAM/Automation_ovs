@@ -209,6 +209,7 @@ class DeviceStatusBatchView(View):
         return JsonResponse(response_data, safe=False)
 
     def check_ssh_device(self, device):
+        print("device", device)
         try:
             device_params = {
                 "host": device.ip_address,
@@ -217,6 +218,7 @@ class DeviceStatusBatchView(View):
                 "password": device.decrypted_ssh_password,
                 "secret": device.decrypted_enable_password,
             }
+            print("device_params", device_params)
             # Create and connect the device
             SSH_device = NetworkDevice(device_params)
             SSH_device.connect()
@@ -251,7 +253,6 @@ class DeviceListInventoryView(DeviceListView):
                 'configuration_state': device.configuration_state,
             })
         context['devices'] = formset_data 
-        print(f"Device inventory context: {context['devices']}")
         return context
 
 @method_decorator(login_required, name='dispatch')

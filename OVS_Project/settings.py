@@ -40,7 +40,9 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     "Devices",
-    "users", 
+    "users",
+    'crispy_forms',
+    'crispy_bootstrap5',  # If using Bootstrap 5 
 ]
 
 MIDDLEWARE = [
@@ -70,8 +72,12 @@ TEMPLATES = [
     },
 ]
 
-WSGI_APPLICATION = 'OVS_Project.wsgi.application'
+# Add at the bottom of settings.py
+CRISPY_ALLOWED_TEMPLATE_PACKS = "bootstrap5"
+CRISPY_TEMPLATE_PACK = "bootstrap5"
 
+
+WSGI_APPLICATION = 'OVS_Project.wsgi.application'
 
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases

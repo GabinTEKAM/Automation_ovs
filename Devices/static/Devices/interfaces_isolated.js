@@ -7,7 +7,6 @@ document.addEventListener('DOMContentLoaded', () => {
       console.log(interfaceId)
       // Build the payload to send
       const payload = { interface_id: interfaceId };
-      console.log(payload)
 
       // Send POST request securely
       fetch(interfaceUrl, {
@@ -22,15 +21,13 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!response.ok) throw new Error('Request failed');
         return response.json();
       })
-      .then(data => {
-        console.log('Success:', data);
-        alert('Configuration applied successfully!');
+      .then(() => {
+        showToast('Configuration applied successfully!', 'success');
         location.reload(); // Reload the page to reflect changes
       })
       .catch(error => {
-        console.error('Error:', error);
-        alert('An error occurred while applying configuration.');
-      });
+        showToast(`Configuration failed: ${error.message}`, 'danger');
+          });
     });
   });
 

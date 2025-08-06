@@ -2,9 +2,11 @@
 document.addEventListener('DOMContentLoaded', function() {
     // Initialize components
     const deviceSelect = document.getElementById('deviceSelect');
-    const csvImportForm = document.getElementById('csvImportForm');
+    // const csvImportForm = document.getElementById('csvImportForm');
     const csvCard = document.getElementById('csvCard');
     const interfaceConfigCard = document.getElementById('interfaceConfigCard');
+    const interfaceIsolatedCard = document.getElementById('interfaceIsolatedCard');
+    const interfacesIsolated = document.getElementById('interfacesIsolated');
     const interfaceTableBody = document.getElementById('interfaceTableBody');
     const applyConfigBtn = document.getElementById('applyConfigBtn');
     const csvPreviewModal = new bootstrap.Modal('#csvPreviewModal');
@@ -21,10 +23,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Event listeners
     deviceSelect.addEventListener('change', loadDeviceInterfaces);
-    csvImportForm.addEventListener('submit', handleCsvImport);
+    // csvImportForm.addEventListener('submit', handleCsvImport);
     applyConfigBtn.addEventListener('click', applyConfiguration);
     document.getElementById('applyCsvBtn').addEventListener('click', applyValidCsvEntries);
-    document.getElementById('resetConfigBtn').addEventListener('click', resetInterfaceConfig);
+    // document.getElementById('resetConfigBtn').addEventListener('click', resetInterfaceConfig);
     
     // Check if device is selected on page load
     if (deviceSelect.value) {
@@ -36,7 +38,7 @@ document.addEventListener('DOMContentLoaded', function() {
         state.currentDevice = deviceSelect.value;
         if (!state.currentDevice) {
             interfaceConfigCard.style.display = 'none';
-            csvCard.style.display = "none";
+            // csvCard.style.display = "none";
             document.getElementById('noInterfacesCard')?.remove();
             return;
         }
@@ -49,6 +51,8 @@ document.addEventListener('DOMContentLoaded', function() {
             if (data.status === 'success') {
                 state.interfaces = data.interfaces || [];
                 state.vlans = data.vlans || {};
+                state.interfaces_isolated = data.interfaces_isolated || {};
+
                 
                 // Remove any existing "no interfaces" card
                 document.getElementById('noInterfacesCard')?.remove();
@@ -57,12 +61,12 @@ document.addEventListener('DOMContentLoaded', function() {
                     renderInterfaceTable();
                     interfaceConfigCard.style.display = 'block';
                     // Show CSV import section since we have interfaces
-                    document.querySelector('.csv-import-card').style.display = 'block';
+                    // document.querySelector('.csv-import-card').style.display = 'block';
                 } else {
                     // Hide the interface config card and show "no interfaces" message
                     interfaceConfigCard.style.display = 'none';
                     // Hide CSV import section when no interfaces
-                    document.querySelector('.csv-import-card').style.display = 'none';
+                    // document.querySelector('.csv-import-card').style.display = 'none';
                     
                     // Create and show the "no interfaces" card
                     const noInterfacesCard = document.createElement('div');
@@ -85,6 +89,11 @@ document.addEventListener('DOMContentLoaded', function() {
                     // Add event listener to the discover button
                     document.getElementById('discoverInterfacesBtn')?.addEventListener('click', discoverInterfaces);
                 }
+                if (state.interfaces_isolated.length > 0) {
+                    renderIsolatedInterfacesTable()
+                    interfaceIsolatedCard.style.display = "block";
+                }
+
             } else {
                 showToast(data.message || 'Failed to load device data', 'danger');
             }
@@ -197,6 +206,36 @@ document.addEventListener('DOMContentLoaded', function() {
                 </span>
             `;
         }
+    }
+
+    function renderIsolatedInterfacesTable() {
+    
+        if (!interfacesIsolated) return;
+
+        interfacesIsolated.innerHTML = state.interfaces_isolated.map(intf => {
+            return `
+            <tr>
+                <td>${intf.device__device_name || ''}</td>
+                <td>${intf.device__ip_address || ''}</td>
+                <td>${intf.interface_name || ''}</td>
+                <td>${formatDate(intf.isolation_date) || ''}</td>
+            </tr>`;
+        }).join('');
+
+    }
+
+    // Helper function to format date (you might need to adjust this based on your date format)
+    function formatDate(dateString) {
+        if (!dateString) return '';
+        const date = new Date(dateString);
+        return date.toLocaleString('it-IT', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit'
+        });
     }
 
     async function handleCsvImport(event) {
@@ -331,53 +370,173 @@ document.addEventListener('DOMContentLoaded', function() {
         bootstrap.Modal.getInstance('#csvPreviewModal').hide();
     }
 
+    // async function applyConfiguration() {
+    //     if (!confirm('Are you sure you want to apply this configuration to the device?')) {
+    //         return;
+    //     }
+
+    //     const config = {
+    //         device_id: state.currentDevice,
+    //         interfaces: Array.from(document.querySelectorAll('#interfaceTableBody tr'))
+    //             .map(row => ({
+    //                 id: row.dataset.interfaceId,
+    //                 interface_name: row.cells[0].textContent,
+    //                 vlan: row.querySelector('.vlan-select').value,
+    //                 mode: row.querySelector('.mode-select').value
+    //             }))
+    //             .filter(i => i.vlan && i.mode)
+    //     };
+
+    //     if (config.interfaces.length === 0) {
+    //         showToast('No valid configurations to apply', 'warning');
+    //         return;
+    //     }
+
+    //     try {
+    //         showLoading();
+    //         const response = await fetch('/api/device-config-api/', {
+    //             method: 'POST',
+    //             headers: {
+    //                 'Content-Type': 'application/json',
+    //                 'X-CSRFToken': getCookie('csrftoken')
+    //             },
+    //             body: JSON.stringify(config)
+    //         });
+
+    //         const result = await response.json();
+    //         if (result.status === 'success') {
+    //             showToast('Configuration applied successfully!', 'success');
+    //             // Reload interfaces to show current state
+    //             loadDeviceInterfaces();
+    //         } else {
+    //             showToast(`Configuration failed: ${result.message}`, 'danger');
+    //         }
+    //     } catch (error) {
+    //         showToast(`Network error: ${error.message}`, 'danger');
+    //     } finally {
+    //         hideLoading();
+    //     }
+    // }
+
     async function applyConfiguration() {
-        if (!confirm('Are you sure you want to apply this configuration to the device?')) {
-            return;
-        }
+    // Create and show a modal dialog
+    const modal = await showModalDialog({
+        title: 'Confirm Assegnazzione  Interfacce/VLAN',
+        message: 'Sei Sicuro di voler salvare le assegnazione su questo apparato?',
+        buttons: [
+            { text: 'Cancella', class: 'btn-secondary', dismiss: true },
+            { text: 'Si,Salva', class: 'btn-primary' }
+        ]
+    });
 
-        const config = {
-            device_id: state.currentDevice,
-            interfaces: Array.from(document.querySelectorAll('#interfaceTableBody tr'))
-                .map(row => ({
-                    id: row.dataset.interfaceId,
-                    interface_name: row.cells[0].textContent,
-                    vlan: row.querySelector('.vlan-select').value,
-                    mode: row.querySelector('.mode-select').value
-                }))
-                .filter(i => i.vlan && i.mode)
-        };
-
-        if (config.interfaces.length === 0) {
-            showToast('No valid configurations to apply', 'warning');
-            return;
-        }
-
-        try {
-            showLoading();
-            const response = await fetch('/api/device-config-api/', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRFToken': getCookie('csrftoken')
-                },
-                body: JSON.stringify(config)
-            });
-
-            const result = await response.json();
-            if (result.status === 'success') {
-                showToast('Configuration applied successfully!', 'success');
-                // Reload interfaces to show current state
-                loadDeviceInterfaces();
-            } else {
-                showToast(`Configuration failed: ${result.message}`, 'danger');
-            }
-        } catch (error) {
-            showToast(`Network error: ${error.message}`, 'danger');
-        } finally {
-            hideLoading();
-        }
+    // If user didn't click "Apply", return
+    if (modal.dismissed || modal.buttonIndex !== 1) {
+        return;
     }
+
+    const config = {
+        device_id: state.currentDevice,
+        interfaces: Array.from(document.querySelectorAll('#interfaceTableBody tr'))
+            .map(row => ({
+                id: row.dataset.interfaceId,
+                interface_name: row.cells[0].textContent,
+                vlan: row.querySelector('.vlan-select').value,
+                mode: row.querySelector('.mode-select').value
+            }))
+            .filter(i => i.vlan && i.mode)
+    };
+
+    if (config.interfaces.length === 0) {
+        showToast('No valid configurations to apply', 'warning');
+        return;
+    }
+
+    try {
+        showLoading();
+        const response = await fetch('/api/device-config-api/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken')
+            },
+            body: JSON.stringify(config)
+        });
+
+        const result = await response.json();
+        if (result.status === 'success') {
+            showToast('Configuration applied successfully!', 'success');
+            loadDeviceInterfaces();
+        } else {
+            showToast(`Configuration failed: ${result.message}`, 'danger');
+        }
+    } catch (error) {
+        showToast(`Network error: ${error.message}`, 'danger');
+    } finally {
+        hideLoading();
+    }
+}
+
+// Helper function to show a modal dialog
+// Returns a promise that resolves when the user interacts with the modal
+function showModalDialog({ title, message, buttons }) {
+    return new Promise((resolve) => {
+        // Create modal elements
+        const modal = document.createElement('div');
+        modal.className = 'modal fade';
+        modal.tabIndex = -1;
+        modal.innerHTML = `
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">${title}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p>${message}</p>
+                    </div>
+                    <div class="modal-footer">
+                        ${buttons.map((btn, index) => 
+                            `<button type="button" class="btn ${btn.class || 'btn-secondary'}" 
+                                ${btn.dismiss ? 'data-bs-dismiss="modal"' : ''}
+                                data-btn-index="${index}">
+                                ${btn.text}
+                            </button>`
+                        ).join('')}
+                    </div>
+                </div>
+            </div>
+        `;
+
+        // Add to DOM
+        document.body.appendChild(modal);
+        
+        // Initialize Bootstrap modal
+        const bsModal = new bootstrap.Modal(modal);
+        bsModal.show();
+
+        // Handle button clicks
+        modal.addEventListener('click', (e) => {
+            const button = e.target.closest('[data-btn-index]');
+            if (button) {
+                const index = parseInt(button.getAttribute('data-btn-index'));
+                bsModal.hide();
+                resolve({
+                    buttonIndex: index,
+                    buttonText: buttons[index].text,
+                    dismissed: false
+                });
+            }
+        });
+
+        // Handle modal dismissal
+        modal.addEventListener('hidden.bs.modal', () => {
+            document.body.removeChild(modal);
+            resolve({
+                dismissed: true
+            });
+        });
+    });
+}
 
     function resetInterfaceConfig() {
         if (confirm("Discard all unsaved changes?")) {

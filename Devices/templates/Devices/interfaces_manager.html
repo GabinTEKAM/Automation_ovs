@@ -27,7 +27,7 @@
     </div>
 
     <!-- CSV Import Section -->
-    <div class="card csv-import-card" id="CSV_Card" style="display:none;">
+    {% comment %} <div class="card csv-import-card" id="CSV_Card" style="display:none;">
         <div class="card-header">
             <h5><i class="fas fa-file-import"></i> CSV Import</h5>
         </div>
@@ -44,7 +44,7 @@
                 </button>
             </form>
         </div>
-    </div>
+    </div> {% endcomment %}
 
     <!-- Interface Configuration Section -->
     <div class="card interface-config-card" id="interfaceConfigCard" style="display:none;">
@@ -113,6 +113,30 @@
     </div>
 </div>
 
+<!-- Interface Configuration Section -->
+
+<div class="card interface-config-card" id="interfaceIsolatedCard" style="display:none;" >
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5><i class="fas fa-network-wired"></i> Interfacce Isolate</h5>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover" >
+                <thead>
+                    <tr>
+                        <th>Hostname</th>
+                        <th>ip address  </th>
+                        <th>Interfaccia </th>
+                        <th>Data d'isolazione</th>
+                    </tr>
+                </thead>
+                <tbody id="interfacesIsolated"> 
+                    
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
 <!-- Status Toast -->
 <div class="position-fixed bottom-0 end-0 p-3" style="z-index: 11">
     <div id="statusToast" class="toast" role="alert">

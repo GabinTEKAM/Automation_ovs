@@ -48,12 +48,14 @@ class DeviceConfigAPI(View):
             
             # Get all interfaces with their current configuration
             interfaces = Interfacce.objects.filter(device=device, is_isolated=False).values('id', 'device', 'interface_name', 'vlan',  'mode')
+            interfaces_isolated = Interfacce.objects.all().filter(device=device, is_isolated=True).values('id', 'device_id', 'device__device_name', 'isolation_date', 'interface_name', "device__ip_address")
             # Get available VLANs for dropdown
             vlans = VLAN.objects.filter(device=device).exclude(vlan_description = "security").values('id', 'vlan_number')
             return JsonResponse({
                 'status': 'success',
                 'interfaces': list(interfaces),
-                'vlans': {str(vlan['id']): vlan['vlan_number'] for vlan in vlans}
+                'vlans': {str(vlan['id']): vlan['vlan_number'] for vlan in vlans}, 
+                "interfaces_isolated": list(interfaces_isolated)
             })
             
         except Exception as e:

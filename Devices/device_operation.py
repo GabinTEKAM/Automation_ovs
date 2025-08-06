@@ -172,8 +172,9 @@ class DeviceDeleteView(DeleteView):
 
 @method_decorator(login_required, name='dispatch')
 class DeviceStatusBatchView(View):
-    def get(self, request , *args, **kwargs):
-        device_id = kwargs.get('device_id') or request.GET.get('device')
+    def get(self, request,device_id = None, **kwargs):
+        device_id = device_id or request.GET.get('device_id')
+        print("device_gabino", device_id)
         if device_id:
             device = Apparato.objects.filter(id=device_id).first()
             devices = [device] if device else [] 

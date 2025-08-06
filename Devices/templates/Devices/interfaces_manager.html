@@ -26,6 +26,19 @@
         </div>
     </div>
 
+<div class="card interface-config-card border-danger" id="deviceStatusCard" style="display:none; background-color: #fff3cd;">
+    <div class="card-header d-flex justify-content-between align-items-center bg-danger text-white">
+        <h5><i class="fas fa-exclamation-triangle"></i> Device Status</h5>
+    </div>
+    <div class="card-body">
+        <h4>
+            <span class="text-danger">
+                <i class="fas fa-exclamation-triangle"></i> L'apparato risulta offline. Operazione non consentita.
+            </span>
+        </h4>
+    </div>
+</div>
+
     <!-- CSV Import Section -->
     {% comment %} <div class="card csv-import-card" id="CSV_Card" style="display:none;">
         <div class="card-header">
@@ -54,7 +67,7 @@
                 <i class="fas fa-undo"></i> Reset Changes
             </button> {% endcomment %}
 
-            <button id="applyConfigBtn" class="btn btn-success">
+            <button id="applyConfigBtn" class="btn btn-success" style="display:none;">
                 <i class="fas fa-paper-plane"></i> Salva 
             </button>
         </div>

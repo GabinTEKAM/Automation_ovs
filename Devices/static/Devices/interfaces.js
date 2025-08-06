@@ -8,6 +8,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const interfaceIsolatedCard = document.getElementById('interfaceIsolatedCard');
     const interfacesIsolated = document.getElementById('interfacesIsolated');
     const interfaceTableBody = document.getElementById('interfaceTableBody');
+    const deviceStatusCard = document.getElementById('deviceStatusCard');
     const applyConfigBtn = document.getElementById('applyConfigBtn');
     const csvPreviewModal = new bootstrap.Modal('#csvPreviewModal');
     const statusToast = new bootstrap.Toast('#statusToast');
@@ -22,7 +23,10 @@ document.addEventListener('DOMContentLoaded', function() {
     };
 
     // Event listeners
-    deviceSelect.addEventListener('change', loadDeviceInterfaces);
+    deviceSelect.addEventListener('change', () => {
+        loadDeviceInterfaces();
+        deviceStatus();
+    });  
     // csvImportForm.addEventListener('submit', handleCsvImport);
     applyConfigBtn.addEventListener('click', applyConfiguration);
     document.getElementById('applyCsvBtn').addEventListener('click', applyValidCsvEntries);
@@ -30,14 +34,21 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Check if device is selected on page load
     if (deviceSelect.value) {
-        loadDeviceInterfaces();
+        showLoading();
+        loadDeviceInterfaces();    
+        deviceStatus();
     }
 
     // Main functions
     async function loadDeviceInterfaces() {
         state.currentDevice = deviceSelect.value;
+         // Always hide the isolated interfaces card initially
+        interfaceIsolatedCard.style.display = "none";
+        deviceStatusCard.style.display = "none"
+        applyConfigBtn.style.display = "none"
         if (!state.currentDevice) {
             interfaceConfigCard.style.display = 'none';
+            deviceStatusCard.style.display = "none"
             // csvCard.style.display = "none";
             document.getElementById('noInterfacesCard')?.remove();
             return;
@@ -102,6 +113,25 @@ document.addEventListener('DOMContentLoaded', function() {
         } finally {
             hideLoading();
         }
+    }
+
+    async function deviceStatus() {
+        console.log('inside')
+        state.currentDevice = deviceSelect.value;
+        try {
+            const response = await fetch(`/api/device-status/?device_id=${state.currentDevice}`);
+            const data = await response.json();
+            console.log("data", data)
+            
+            if (data[0].status === 'up') {
+                applyConfigBtn.style.display = "block"
+                
+            } else {
+                deviceStatusCard.style.display = "block"
+            }
+        } catch (error) {
+            showToast(`Network error: ${error.message}`, 'danger');
+        } 
     }
 
     async function discoverInterfaces() {
@@ -209,19 +239,19 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function renderIsolatedInterfacesTable() {
-    
         if (!interfacesIsolated) return;
-
-        interfacesIsolated.innerHTML = state.interfaces_isolated.map(intf => {
-            return `
-            <tr>
-                <td>${intf.device__device_name || ''}</td>
-                <td>${intf.device__ip_address || ''}</td>
-                <td>${intf.interface_name || ''}</td>
-                <td>${formatDate(intf.isolation_date) || ''}</td>
-            </tr>`;
-        }).join('');
-
+        console.log('stateIsolated',  state.interfaces_isolated);
+        console.log(typeof(state.currentDevice));
+        interfacesIsolated.innerHTML = state.interfaces_isolated
+            .map(intf => {
+                return `
+                <tr>
+                    <td>${intf.device__device_name || ''}</td>
+                    <td>${intf.device__ip_address || ''}</td>
+                    <td>${intf.interface_name || ''}</td>
+                    <td>${formatDate(intf.isolation_date) || ''}</td>
+                </tr>`;
+            }).join('');
     }
 
     // Helper function to format date (you might need to adjust this based on your date format)
@@ -476,74 +506,74 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 }
 
-// Helper function to show a modal dialog
-// Returns a promise that resolves when the user interacts with the modal
-function showModalDialog({ title, message, buttons }) {
-    return new Promise((resolve) => {
-        // Create modal elements
-        const modal = document.createElement('div');
-        modal.className = 'modal fade';
-        modal.tabIndex = -1;
-        modal.innerHTML = `
-            <div class="modal-dialog">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <h5 class="modal-title">${title}</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                    </div>
-                    <div class="modal-body">
-                        <p>${message}</p>
-                    </div>
-                    <div class="modal-footer">
-                        ${buttons.map((btn, index) => 
-                            `<button type="button" class="btn ${btn.class || 'btn-secondary'}" 
-                                ${btn.dismiss ? 'data-bs-dismiss="modal"' : ''}
-                                data-btn-index="${index}">
-                                ${btn.text}
-                            </button>`
-                        ).join('')}
+    // Helper function to show a modal dialog
+    // Returns a promise that resolves when the user interacts with the modal
+    function showModalDialog({ title, message, buttons }) {
+        return new Promise((resolve) => {
+            // Create modal elements
+            const modal = document.createElement('div');
+            modal.className = 'modal fade';
+            modal.tabIndex = -1;
+            modal.innerHTML = `
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title">${title}</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <p>${message}</p>
+                        </div>
+                        <div class="modal-footer">
+                            ${buttons.map((btn, index) => 
+                                `<button type="button" class="btn ${btn.class || 'btn-secondary'}" 
+                                    ${btn.dismiss ? 'data-bs-dismiss="modal"' : ''}
+                                    data-btn-index="${index}">
+                                    ${btn.text}
+                                </button>`
+                            ).join('')}
+                        </div>
                     </div>
                 </div>
-            </div>
-        `;
+            `;
 
-        // Add to DOM
-        document.body.appendChild(modal);
-        
-        // Initialize Bootstrap modal
-        const bsModal = new bootstrap.Modal(modal);
-        bsModal.show();
+            // Add to DOM
+            document.body.appendChild(modal);
+            
+            // Initialize Bootstrap modal
+            const bsModal = new bootstrap.Modal(modal);
+            bsModal.show();
 
-        // Handle button clicks
-        modal.addEventListener('click', (e) => {
-            const button = e.target.closest('[data-btn-index]');
-            if (button) {
-                const index = parseInt(button.getAttribute('data-btn-index'));
-                bsModal.hide();
+            // Handle button clicks
+            modal.addEventListener('click', (e) => {
+                const button = e.target.closest('[data-btn-index]');
+                if (button) {
+                    const index = parseInt(button.getAttribute('data-btn-index'));
+                    bsModal.hide();
+                    resolve({
+                        buttonIndex: index,
+                        buttonText: buttons[index].text,
+                        dismissed: false
+                    });
+                }
+            });
+
+            // Handle modal dismissal
+            modal.addEventListener('hidden.bs.modal', () => {
+                document.body.removeChild(modal);
                 resolve({
-                    buttonIndex: index,
-                    buttonText: buttons[index].text,
-                    dismissed: false
+                    dismissed: true
                 });
-            }
-        });
-
-        // Handle modal dismissal
-        modal.addEventListener('hidden.bs.modal', () => {
-            document.body.removeChild(modal);
-            resolve({
-                dismissed: true
             });
         });
-    });
-}
-
-    function resetInterfaceConfig() {
-        if (confirm("Discard all unsaved changes?")) {
-            loadDeviceInterfaces(); // Reload from server
-            showToast("Configuration reset", "info");
-        }
     }
+
+    // function resetInterfaceConfig() {
+    //     if (confirm("Discard all unsaved changes?")) {
+    //         loadDeviceInterfaces(); // Reload from server
+    //         showToast("Configuration reset", "info");
+    //     }
+    // }
 
     // Utility functions
     function showToast(message, type = 'info') {

@@ -1,4 +1,6 @@
 import requests
+from typing import Dict, Optional
+
 
 # === CONFIGURATION ===
 ODL_BASE_URL = "http://192.168.102.50:8181/restconf"
@@ -13,7 +15,7 @@ HEADERS = {
     'Content-Type': 'application/json',
     'Accept': 'application/json'
 }
-def send_odl_request(method, url_suffix, data=None):
+def send_odl_request(method: str, url_suffix: str, data: Optional[Dict] = None, timeout: int = 30) -> requests.Response:
     """Helper function to send requests to ODL"""
     url = f"{ODL_BASE_URL}{url_suffix}"
     try:
@@ -22,25 +24,33 @@ def send_odl_request(method, url_suffix, data=None):
             url,
             json=data,
             auth=ODL_AUTH,
-            headers=HEADERS
+            headers=HEADERS, 
+            timeout=timeout
         )
         response.raise_for_status()
         return response
     except requests.exceptions.RequestException as e:
-        print(f"ODL API error: {str(e)}")        
-        print(f"Response content: {e.response.text}")  # Add this line
+        print(f"ODL API error: {str(e)}")
+        if hasattr(e, 'response') and e.response is not None:
+            print(f"Response content: {e.response.text}")  # Add this line
         raise
 
-def get_nodes():
+def get_nodes()-> Dict:
     """Get all nodes from ODL"""
     """Returns a dict with all nodes and their interfaces"""
     url_suffix = "/operational/opendaylight-inventory:nodes"
-    resp = send_odl_request("get",url_suffix )
-    return resp.json()
+    try: 
+        resp = send_odl_request("get",url_suffix )
+        return resp.json()
+    except requests.exceptions.RequestException:
+        return {'nodes': {'node': []}}
+    
 
-def  get_devices_params(nodes, ip): 
+def  get_devices_params(ip:str) -> Optional[Dict]: 
     """Get device parameters from ODL based on IP address"""
     """Returns a dict with 'datapath_id' and 'Interfaces'"""
+    
+    nodes = get_nodes()  # Fresh data each call
     for node in nodes['nodes']['node']:
         node_id = node['id']  # e.g., openflow:1
         if 'flow-node-inventory:ip-address' in node:
@@ -52,10 +62,13 @@ def  get_devices_params(nodes, ip):
                 }
     return None 
 
-def get_device_status(nodes, ip):
+def get_device_status(ip: str) -> str:
     """Check if the device is up based on its IP address"""
     """Returns 'up' if any interface is live, otherwise 'down'"""
+    nodes = get_nodes()  # Fresh data each call
     for node in nodes.get('nodes', {}).get('node', []):
+        print(f"Checking node: {node.get('id')}")
+        print(f"Node IP: {node.get('flow-node-inventory:ip-address')}")
         if node.get('flow-node-inventory:ip-address') == ip:
             for connector in node.get('node-connector', []):
                 state = connector.get('flow-node-inventory:state')
@@ -63,8 +76,9 @@ def get_device_status(nodes, ip):
                     return "up"  # Return as soon as we find a live connector
     return "down"
 
-def find_node_by_ip(nodes_data, ip):
+def find_node_by_ip(ip: str) -> Optional[str]:
     """Find the node ID by its IP address in the ODL nodes data"""
+    nodes_data = get_nodes() # Fresh data each call
     for node in nodes_data['nodes']['node']:
         node_id = node['id']  # e.g., openflow:1
         if 'flow-node-inventory:ip-address' in node:
@@ -73,7 +87,7 @@ def find_node_by_ip(nodes_data, ip):
                 return node_id
     return None
 
-def get_port_number_by_name(nodes_data, node_id, port_name):
+def get_port_number_by_name( node_id:str, port_name:str) -> Optional[str]:
     """Find the port number by its name in the specified node
     
     Args:
@@ -85,9 +99,9 @@ def get_port_number_by_name(nodes_data, node_id, port_name):
         The port number if found, None otherwise
     """
     print(f"Searching for port {port_name} in node {node_id}")
-    
+    nodes = get_nodes()  # Fresh data each call
     # Iterate through the nodes to find the specified node
-    for node in nodes_data['nodes']['node']:
+    for node in nodes['nodes']['node']:
         if node['id'] == node_id:
             for connector in node.get('node-connector', []):
                 if connector.get('flow-node-inventory:name') == port_name:
@@ -96,8 +110,18 @@ def get_port_number_by_name(nodes_data, node_id, port_name):
                     return port_number
     return None
 
-def add_isolation_vlan(node_id):
-    """Add a flow to isolate VLAN 1000 on the specified node"""
+def add_isolation_vlan(node_id:str, vlan_id: int = 4094) -> bool:
+    """
+        Add a flow to isolate VLAN 1000 on the specified node
+        Args:
+            node_id: Node ID to add the flow to
+            vlan_id: VLAN ID to isolate (default: 4094 - reserved VLAN)
+            
+        Returns:
+            True if successful, False otherwise
+    """
+    if not 1 <= vlan_id <= 4094:
+        return False
     
     flow_id = f"vlan-isolation_{node_id}"
     flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/1/flow/{flow_id}"
@@ -113,7 +137,7 @@ def add_isolation_vlan(node_id):
                 
                 "vlan-match": {
                 "vlan-id": {
-                    "vlan-id": 4094, # Use a reserved VLAN ID for isolation
+                    "vlan-id": vlan_id, # Use a reserved VLAN ID for isolation
                     "vlan-id-present": True
                     }
                 }
@@ -140,10 +164,13 @@ def add_isolation_vlan(node_id):
         }
     }
     print(f"Adding isolation VLAN flow to node {node_id}")
-    send_odl_request("put", flow_url, data=flow_body)
-    return True 
-
-def remove_isolation_vlan(node_id):
+    try:
+        send_odl_request("PUT", flow_url, data=flow_body)
+        return True
+    except requests.exceptions.RequestException:
+        return False
+    
+def remove_isolation_vlan(node_id:str) -> bool:
     """Remove the isolation VLAN flow from the specified node"""
     flow_id = f"vlan-isolation_{node_id}"
     flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/1/flow/{flow_id}"
@@ -159,8 +186,16 @@ def remove_isolation_vlan(node_id):
             print(f"❌ Error deleting flow vlan isolation on node '{node_id}': {e}")
             return False 
 
-def add_default_flow(node_id): 
-    """Add a default flow to send unmatched packets to the controller"""
+def add_default_flow(node_id:str) -> bool: 
+    """
+        Add a default flow to send unmatched packets to the controller
+        Args:
+            node_id: Node ID to add the default flow to
+            
+        Returns:
+            True if successful, False otherwise
+    
+    """
     # This flow will send all unmatched packets to the controller
     print(f"Adding default flow to node {node_id}")
     # Use the node_id to construct the flow URL
@@ -170,12 +205,11 @@ def add_default_flow(node_id):
     # This flow will send all unmatched packets to the controller
     flow_body = {
         "flow": {
-            "id": "default_flow",
+            "id":"default_flow",
             "table_id": 1,
             "priority": 0,  # Lowest priority for default flow
             "flow-name": "default_flow",
-            "match": {
-            },
+            "match": {}, # Match all packets
             "instructions": {
                 "instruction": [
                     {
@@ -197,14 +231,20 @@ def add_default_flow(node_id):
             "hard-timeout": 0,
             "idle-timeout": 0,
             "installHw": True,
+            "cookie": 1998 # Just a unique identifier
         }
     }
     print(f"Flow body for default flow: {flow_body}")
     # Send the request to ODL
-    send_odl_request("put",  flow_url, data = flow_body )
-    return True  
+    try:
+        send_odl_request("put",  flow_url, data = flow_body )
+        return True
+    except requests.exceptions.RequestException as e:
+        print(f"❌ Error adding default flow on node '{node_id}': {e}")
+        return False
+     
 
-def delete_default_table_flow(node_id): 
+def delete_default_table_flow(node_id:str) -> bool: 
     """Delete the default flow from the specified node"""
     flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/1/flow/default_flow"
     print(f"Deleting default flow from node {node_id}")
@@ -215,14 +255,14 @@ def delete_default_table_flow(node_id):
     except requests.exceptions.HTTPError as e:
         if e.response.status_code == 404:
             print("Default flow not found, nothing to delete.")
-            return False
+            return True
         else:
             print(f"❌ Error deleting default flow on node '{node_id}': {e}")
             return False 
 
-def add_vlan_flow(node_id, vlan_id, interface_name):
+def add_vlan_flow(node_id:str, vlan_id:int, interface_name:str) -> bool:
     """Add a flow to assign a VLAN to a specific port"""
-    port_number = get_port_number_by_name(get_nodes(), node_id, interface_name)
+    port_number = get_port_number_by_name(node_id, interface_name)
     if not port_number:
         print(f"Port {interface_name} not found on node {node_id}")
         return False
@@ -268,26 +308,42 @@ def add_vlan_flow(node_id, vlan_id, interface_name):
             },
             "hard-timeout": 0,
             "idle-timeout": 0,
-            "installHw": True
+            "installHw": True, 
+            "cookie": 1999 # Just a unique identifier
         }
     }
     # Send the request to ODL
-    send_odl_request("put", flow_url, data=flow_body)
-    return True 
-
-def openflow_isolation(target_ip,  interface_name,  vlan): 
     try:
-        nodes = get_nodes()
-        node_id = find_node_by_ip(nodes, target_ip)
+        send_odl_request("put", flow_url, data=flow_body)
+        return True 
+    except requests.exceptions.RequestException:
+        return False
+
+
+def openflow_isolation(target_ip:str,  interface_name:str,  vlan_id:int)-> bool: 
+    """
+    Main function to set up OpenFlow isolation for a specific interface
+    
+    Args:
+        target_ip: Switch IP address
+        interface_name: Interface name to isolate
+        vlan_id: VLAN ID to use for isolation
+        
+    Returns:
+        True if successful, False otherwise
+    """
+    try:
+        node_id = find_node_by_ip( target_ip)
         if not node_id:
             print(f"❌ No switch with IP {target_ip} found in ODL topology.")
-
-        node_data = next(n for n in nodes['nodes']['node'] if n['id'] == node_id)
-        port_id = get_port_number_by_name(node_data, interface_name)
-        if not port_id:
-            print(f"❌ Interface '{interface_name}' not found on node {node_id}")
-
-        add_vlan_flow(node_id, port_id, vlan, interface_name)
-        return True 
-    except: 
+            return False
+        # Add VLAN flow to the interface
+        success = add_vlan_flow(node_id, vlan_id, interface_name)
+        if success:
+            print(f"Successfully set up OpenFlow isolation for interface {interface_name} on {target_ip}")
+        else:
+            print(f"Failed to set up OpenFlow isolation for interface {interface_name} on {target_ip}")
+        return success    
+    except Exception as e:
+        print(f"Unexpected error in openflow_isolation: {str(e)}")
         return False

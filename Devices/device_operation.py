@@ -231,7 +231,7 @@ class DeviceStatusBatchView(View):
 
     def check_openflow_device(self, device):
         try:
-            return get_device_status(get_nodes(), device.ip_address) or "down"
+            return get_device_status(device.ip_address) or "down"
         except Exception:
             return "down"
 

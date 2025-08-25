@@ -113,8 +113,7 @@ class DeviceConfigAPI(View):
                     print(f'interface_name: {interface["interface_name"]}')
                     print(f"Applying VLAN {interface['vlan_id']} to interface {interface['interface_name']}")
                     # Here you would call the method to apply VLANs via ODL 
-                    nodes = get_nodes()
-                    node_id = find_node_by_ip(nodes, device.ip_address)
+                    node_id = find_node_by_ip(device.ip_address)
                     print(f"Node ID for {device.ip_address}: {node_id}")
 
                     if node_id:

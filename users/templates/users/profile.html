@@ -8,25 +8,12 @@
             <div class="card shadow">
                 <div class="card-header bg-primary text-white">
                     <h3 class="mb-0">
-                        <i class="fas fa-user-circle me-2"></i>User Profile
+                        <i class="fas fa-user-circle me-2"></i>Profilo utente
                     </h3>
                 </div>
                 <div class="card-body">
                     <div class="row">
-                        <!-- Profile Picture Column -->
-                        <div class="col-md-4 text-center">
-                            <div class="mb-3">
-                                <img src="{% static 'images/default-avatar.png' %}" 
-                                     class="img-fluid rounded-circle border" 
-                                     style="width: 150px; height: 150px; object-fit: cover;"
-                                     alt="Profile Picture">
-                                <div class="mt-3">
-                                    <span class="badge bg-success">
-                                        <i class="fas fa-circle me-1"></i> Active
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
+                       
                         
                         <!-- User Details Column -->
                         <div class="col-md-8">
@@ -35,19 +22,19 @@
                                     <tbody>
                                         <tr>
                                             <th scope="row" class="text-muted" style="width: 30%;">
-                                                <i class="fas fa-user me-2"></i>Username
+                                                <i class="fas fa-user me-2"></i>Nome  utente
                                             </th>
                                             <td class="fw-bold">{{ user.username }}</td>
                                         </tr>
                                         <tr>
                                             <th scope="row" class="text-muted">
-                                                <i class="fas fa-id-card me-2"></i>First Name
+                                                <i class="fas fa-id-card me-2"></i>Nome 
                                             </th>
                                             <td class="fw-bold">{{ user.first_name }}</td>
                                         </tr>
                                         <tr>
                                             <th scope="row" class="text-muted">
-                                                <i class="fas fa-id-card me-2"></i>Last Name
+                                                <i class="fas fa-id-card me-2"></i>Cognome
                                             </th>
                                             <td class="fw-bold">{{ user.last_name }}</td>
                                         </tr>
@@ -59,7 +46,7 @@
                                         </tr>
                                         <tr>
                                             <th scope="row" class="text-muted">
-                                                <i class="fas fa-calendar-alt me-2"></i>Member Since
+                                                <i class="fas fa-calendar-alt me-2"></i>Registrai il  
                                             </th>
                                             <td class="fw-bold">{{ user.date_joined|date:"F j, Y" }}</td>
                                         </tr>
@@ -69,10 +56,10 @@
                             
                             <div class="d-flex justify-content-end mt-4">
                                 <a href="" class="btn btn-primary me-2">
-                                    <i class="fas fa-edit me-1"></i> Edit Profile
+                                    <i class="fas fa-edit me-1"></i> Modifica
                                 </a>
                                 <a href="{% url 'password_change' %}" class="btn btn-outline-secondary">
-                                    <i class="fas fa-key me-1"></i> Change Password
+                                    <i class="fas fa-key me-1"></i> Cambio Password
                                 </a>
                             </div>
                         </div>

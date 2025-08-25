@@ -1,6 +1,6 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path
-from  .views import register, profile, CustomPasswordChangeView, CustomPasswordChangeDoneView
+from  .views import *
 
 urlpatterns = [
     path('login/', auth_views.LoginView.as_view(
@@ -10,9 +10,13 @@ urlpatterns = [
     path('logout/', auth_views.LogoutView.as_view(
     ), name='logout'),
     path('register/', register, name='register'),
-    path('profile/', profile, name='profile'),    
+    path('profile/', profile, name='profile'),
+    path('list_users/',  list_users, name='list_users'),    
+
+    path('delete/<int:user_id>/', delete_user, name='delete_user'),
     path('password_change/', CustomPasswordChangeView.as_view(), name='password_change'),
     path('password_change_done/', CustomPasswordChangeDoneView.as_view(),  name='password_change_done'),
+
     # path('password_reset/', auth_views.PasswordResetView.as_view(
     #     template_name='users/password_reset.html',
     #     email_template_name='users/password_reset_email.html',

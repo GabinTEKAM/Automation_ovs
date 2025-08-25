@@ -47,8 +47,8 @@
                         <td><span class="badge bg-secondary ">Checking...</span></td>
                         <td>
                             <span class="badge 
-                                {% if device.configuration_state == 'Configured' %} bg-success
-                                {% elif device.configuration_state == 'Not configured' %} bg-warning
+                                {% if device.configuration_state == 'Configurato' %} bg-success
+                                {% elif device.configuration_state == 'Non Configurato' or device.configuration_state == 'Parzialmente configurato'  %} bg-warning
                                 {% else %} bg-secondary
                                 {% endif %}" >
                                 {{ device.configuration_state }}
@@ -105,22 +105,22 @@ document.addEventListener("DOMContentLoaded", function() {
                 statusCell.innerHTML = '<span class="badge bg-warning"><i class="fas fa-question-circle"></i> Unknown</span>';
             }
             // Update actions
-            if (device.status !== "up" || configState === "Configured") {
+            if (device.status !== "up" || configState === "Configurato") {
                 actionCell.innerHTML = '<span class="text-muted"></span>';
-            } else if (configState === "Not configured" && device.status === "up") {
+            } else if (configState === "Non Configurato" && device.status === "up") {
                 actionCell.innerHTML = `
                      <a href="${vlanConfigUrl.replace('__DEVICE_ID__', device.id)}" class="btn btn-sm btn-warning">
                         <i class="fas fa-network-wired"></i> Configurazione VLAN
                     </a>
                 `;
-            } else if (configState === "No interfaces discovered" && device.status === "up") {
+            } else if (configState === "Interfacce Apparato non rilevate" && device.status === "up") {
                 actionCell.innerHTML = `
                     <a href="${discoverInterfacesUrl}?device_id=${device.id}" class="btn btn-sm btn-info"> 
                         <i class="fas fa-search"></i> Discovery Interfacce 
                     </a>
                 `;
             } 
-            else if (configState === "Partial Config" && device.status === "up") {
+            else if (configState === "Parzialmente configurato" && device.status === "up") {
                 actionCell.innerHTML = `
                     <a href="${assignVlanUrl.replace('__DEVICE_ID__', device.id)}" class="btn btn-sm btn-warning">
                         <i class="fas fa-network-wired"></i> Assignazione VLAN/Interfacce

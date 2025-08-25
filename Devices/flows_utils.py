@@ -233,16 +233,10 @@ def add_vlan_flow(node_id, vlan_id, interface_name):
         "flow": {
             "id": f"vlan-on-interface-{interface_name}",
             "table_id": 0,
-            "priority": 5000,
+            "priority": 1000,
             "flow-name": f"vlan-on-interface-{interface_name}",
             "cookie": 1997,
             "match": {
-                "vlan-match": {
-                    "vlan-id": {
-                        "vlan-id": vlan_id,
-                        "vlan-id-present": True
-                    }
-                },
                 "in-port": port_number
             },
             "instructions": {
@@ -279,4 +273,21 @@ def add_vlan_flow(node_id, vlan_id, interface_name):
     }
     # Send the request to ODL
     send_odl_request("put", flow_url, data=flow_body)
-    return True
+    return True 
+
+def openflow_isolation(target_ip,  interface_name,  vlan): 
+    try:
+        nodes = get_nodes()
+        node_id = find_node_by_ip(nodes, target_ip)
+        if not node_id:
+            print(f"❌ No switch with IP {target_ip} found in ODL topology.")
+
+        node_data = next(n for n in nodes['nodes']['node'] if n['id'] == node_id)
+        port_id = get_port_number_by_name(node_data, interface_name)
+        if not port_id:
+            print(f"❌ Interface '{interface_name}' not found on node {node_id}")
+
+        add_vlan_flow(node_id, port_id, vlan, interface_name)
+        return True 
+    except: 
+        return False

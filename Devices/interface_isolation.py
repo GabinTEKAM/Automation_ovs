@@ -56,14 +56,66 @@ class InterfaceIsolatedView(View):
         except Exception as e: 
             return JsonResponse({"success":False}) 
 
+# @api_view(["POST"])
+# @permission_classes([IsAuthenticated])
+# def interface_isolation(request):
+#     """API endpoint to isolate an interface"""
+#     target_ip = request.data.get('ip_address')
+#     target_mac = request.data.get('target_mac') 
+#     device = Apparato.objects.get(ip_address=target_ip)
+#     vlan = VLAN.objects.get(vlan_description = "security",device=device ).vlan_number 
+
+#     if  device.protocol=="SSH": 
+#         try:
+#             # Connect to device and apply configuration
+#             netmiko_params = { 
+#                 'device_type': device.device_type,
+#                 'host': device.ip_address,
+#                 'username': device.ssh_username,
+#                 'password': device.decrypted_ssh_password,
+#                 'secret': device.decrypted_enable_password,
+#             }
+#             connection = NetworkDevice(netmiko_params)
+#             interface_name= connection.get_port_from_mac(target_mac) # Assuming this returns an interface name
+#             connection.assign_interf_vlan_access([{"interface_name": interface_name, "vlan_id": vlan}])
+#             # # Update interface status
+#             interface = Interfacce.objects.get(interface_name=interface_name, device=device)
+#             interface.is_isolated = True
+#             interface.save()
+#             return Response({"success": True, "message": f"Interface {interface_name} isolated successfully."}) 
+#         except Exception as e:
+#             print(f"Error isolating interface: {str(e)}")
+#             return Response({"success": False, "error": str(e)}, status=500)
+
+#     else: 
+#         nodes = get_nodes()
+#         for node in nodes['nodes']['node']:
+#             if node["flow-node-inventory:ip-address"] == target_ip:
+#                 print(f"Found matching node with IP: {target_ip}")
+#                 for connector in node['node-connector']:
+#                     if connector['flow-node-inventory:hardware-address'].lower() == target_mac.lower().strip() and connector.get('flow-node-inventory:name')!= "br-ovs":  # Exclude the bridge interface
+#                         print(f"Found matching MAC: {target_mac} on node {node['id']}")
+#                         interface_name = connector["flow-node-inventory:name"]
+#                         # # Update interface status
+#                         interface = Interfacce.objects.get(interface_name=interface_name, device=device)
+#                         interface.is_isolated = True
+#                         interface.save()
+#                         add_vlan_flow(node['id'], vlan, interface_name)
+#                         return Response({"success": True, "message": f"Interface {interface_name} isolated successfully."})
+#         return Response({"success": False, "error": "Device or interface not found."}, status=404)               
+    
+
+
+
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def interface_isolation(request):
-    """API endpoint to isolate an interface"""
     target_ip = request.data.get('ip_address')
-    target_mac = request.data.get('target_mac') 
+    interface_name = request.data.get('interface_name').strip()
     device = Apparato.objects.get(ip_address=target_ip)
-    vlan = VLAN.objects.get(vlan_description = "security",device=device ).vlan_number 
+    vlan = VLAN.objects.get(vlan_description = "security",device=device ).vlan_number
+
+    print("vlan", vlan)
 
     if  device.protocol=="SSH": 
         try:
@@ -76,30 +128,21 @@ def interface_isolation(request):
                 'secret': device.decrypted_enable_password,
             }
             connection = NetworkDevice(netmiko_params)
-            interface_name= connection.get_port_from_mac(target_mac) # Assuming this returns an interface name
             connection.assign_interf_vlan_access([{"interface_name": interface_name, "vlan_id": vlan}])
             # # Update interface status
+            print("interface_name", interface_name)
             interface = Interfacce.objects.get(interface_name=interface_name, device=device)
+            print("interface", interface)
             interface.is_isolated = True
             interface.save()
             return Response({"success": True, "message": f"Interface {interface_name} isolated successfully."}) 
         except Exception as e:
             print(f"Error isolating interface: {str(e)}")
             return Response({"success": False, "error": str(e)}, status=500)
-
-    else: 
-        nodes = get_nodes()
-        for node in nodes['nodes']['node']:
-            if node["flow-node-inventory:ip-address"] == target_ip:
-                print(f"Found matching node with IP: {target_ip}")
-                for connector in node['node-connector']:
-                    if connector['flow-node-inventory:hardware-address'].lower() == target_mac.lower().strip() and connector.get('flow-node-inventory:name')!= "br-ovs":  # Exclude the bridge interface
-                        print(f"Found matching MAC: {target_mac} on node {node['id']}")
-                        interface_name = connector["flow-node-inventory:name"]
-                        # # Update interface status
-                        interface = Interfacce.objects.get(interface_name=interface_name, device=device)
-                        interface.is_isolated = True
-                        interface.save()
-                        add_vlan_flow(node['id'], vlan, interface_name)
-                        return Response({"success": True, "message": f"Interface {interface_name} isolated successfully."})
-        return Response({"success": False, "error": "Device or interface not found."}, status=404)                
+    # else: 
+    #     result = openflow_isolation(target_ip, interface_name, vlan)
+    #     if  result: 
+    #         interface = Interfacce.objects.get(interface_name=interface_name,  device=device) 
+    #         interface.is_isolated=True
+    #         interface.save()
+    #     return Response({"success":"success"})

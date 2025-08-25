@@ -64,7 +64,7 @@
                     </button>
                 </div>
                 <small class="text-muted">
-                    CSV format header: device_name,ip_address,device_type,device_layer, protocol,ssh_username,ssh_password,enable_password
+                    CSV ⚠️Formatto : Hostname,ip_address,Gestione,tipologia,ssh_username,ssh_password,abilita_password
                 </small>
             </form>
         </div>
@@ -96,12 +96,12 @@
                                 <th scope="col" class="required-field">Hostname</th>
                                 <th scope="col" class="required-field">IP Address</th>
                                 <th scope="col" class="required-field">Gestione</th>
-                                <th scope="col" class="required-field">Layer</th>
+                                <th scope="col" style="display:none;">Layer</th>
                                 <th scope="col"  >Tipologia</th>
                                 
                                 <th scope="col">SSH Username</th>
                                 <th scope="col">SSH Password</th>
-                                <th scope="col">Enable Password</th>
+                                <th scope="col">Abilità Password</th>
                                 <th scope="col">Elimina riga</th>
                             </tr>
                         </thead>
@@ -112,8 +112,8 @@
                                 <td>{{ form.device_name }}{{ form.device_name.errors }}</td>
                                 <td>{{ form.ip_address }}{{ form.ip_address.errors }}</td>
                                 <td>{{ form.protocol }}{{ form.protocol.errors }}</td>
-                                <td>{{ form.device_layer }}{{ form.device_layer.errors }}</td>
-                                <td>{{ form.device_type }}{{ form.device_type.errors }}</td>
+                                <td style="display:none;">{{ form.device_layer }}{{ form.device_layer.errors }}</td>
+                                <td >{{ form.device_type }}{{ form.device_type.errors }}</td>
                                 
                                 <td>{{ form.ssh_username }}{{ form.ssh_username.errors }}</td>
                                 <td>{{ form.ssh_password }}{{ form.ssh_password.errors }}</td>

@@ -9,14 +9,14 @@ from rest_framework.decorators import permission_classes
 from django.utils.decorators import method_decorator
 from django.contrib.auth.decorators import login_required
 from Devices.Devices_connect import NetworkDevice
-from Devices.flows_utils import add_vlan_flow, get_nodes
+from Devices.flows_utils import add_vlan_flow, find_node_by_ip, openflow_isolation
 from Devices.models import *
 
 
 @method_decorator(login_required, name='dispatch')
 class InterfaceIsolatedView(View):
     """Main interface configuration dashboard"""
-    template_name = 'Devices/interfaces_isolated.html'
+    template_name = 'Devices/interfaces_isolated2.html'
     
     def get(self, request):
         interfaces = Interfacce.objects.all().filter(is_isolated=True).values('id', 'device_id', 'device__device_name', 'isolation_date', 'interface_name', "device__ip_address")
@@ -43,17 +43,15 @@ class InterfaceIsolatedView(View):
                 interface.save()
                 return JsonResponse({"success": "success"})
             else:
-                noddes = get_nodes() 
-                for node in noddes['nodes']['node']:
-                    if node["flow-node-inventory:ip-address"] == device.ip_address:
-                        for connector in node['node-connector']:
-                            if connector['flow-node-inventory:name'] == interface_name:
-                                add_vlan_flow(node['id'], vlan_number, interface_name)
-                                # Update interface status
-                                interface.is_isolated = False
-                                interface.save()                            
-                                return JsonResponse({"success": "success"})
-        except Exception as e: 
+                node_id = find_node_by_ip(device.ip_address)
+                if node_id:
+                    add_vlan_flow(node_id, vlan_number, interface_name)
+                    # Update interface status
+                    interface.is_isolated = False
+                    interface.save()                            
+                    return JsonResponse({"success": "success"})
+        except Exception as e:
+            print(f"Error removing isolation: {str(e)}")
             return JsonResponse({"success":False}) 
 
 # @api_view(["POST"])
@@ -114,9 +112,6 @@ def interface_isolation(request):
     interface_name = request.data.get('interface_name').strip()
     device = Apparato.objects.get(ip_address=target_ip)
     vlan = VLAN.objects.get(vlan_description = "security",device=device ).vlan_number
-
-    print("vlan", vlan)
-
     if  device.protocol=="SSH": 
         try:
             # Connect to device and apply configuration
@@ -130,19 +125,19 @@ def interface_isolation(request):
             connection = NetworkDevice(netmiko_params)
             connection.assign_interf_vlan_access([{"interface_name": interface_name, "vlan_id": vlan}])
             # # Update interface status
-            print("interface_name", interface_name)
             interface = Interfacce.objects.get(interface_name=interface_name, device=device)
-            print("interface", interface)
             interface.is_isolated = True
             interface.save()
             return Response({"success": True, "message": f"Interface {interface_name} isolated successfully."}) 
         except Exception as e:
-            print(f"Error isolating interface: {str(e)}")
             return Response({"success": False, "error": str(e)}, status=500)
-    # else: 
-    #     result = openflow_isolation(target_ip, interface_name, vlan)
-    #     if  result: 
-    #         interface = Interfacce.objects.get(interface_name=interface_name,  device=device) 
-    #         interface.is_isolated=True
-    #         interface.save()
-    #     return Response({"success":"success"})
+    else:
+        try:
+            result = openflow_isolation(target_ip, interface_name, vlan)
+            if  result: 
+                interface = Interfacce.objects.get(interface_name=interface_name,  device=device) 
+                interface.is_isolated=True
+                interface.save()
+            return Response({"success": True, "message": f"Interface {interface_name} isolated successfully."})
+        except Exception as e:
+            return Response({"success": False, "error": str(e)}, status=500)

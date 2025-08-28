@@ -47,7 +47,7 @@ class DeviceConfigAPI(View):
             device = Apparato.objects.get(id=device_id)
             
             # Get all interfaces with their current configuration
-            interfaces = Interfacce.objects.filter(device=device).values('id', 'device', 'interface_name', 'vlan',  'mode')
+            interfaces = Interfacce.objects.filter(device=device,  is_isolated=False).values('id', 'device', 'interface_name', 'vlan',  'mode')
             interfaces_isolated = Interfacce.objects.all().filter(device=device, is_isolated=True).values('id', 'device_id', 'device__device_name', 'isolation_date', 'interface_name', "device__ip_address")
             # Get available VLANs for dropdown
             vlans = VLAN.objects.filter(device=device).exclude(vlan_description = "security").values('id', 'vlan_number')
@@ -117,6 +117,7 @@ class DeviceConfigAPI(View):
                     print(f"Node ID for {device.ip_address}: {node_id}")
 
                     if node_id:
+                        print(f"Adding VLAN {interface['vlan_id']} to interface {interface['interface_name']} on node {node_id}")
                         add_vlan_flow(node_id, interface['vlan_id'], interface['interface_name'])
                     else:  
                         print(f"Node not found for device {device.ip_address}")

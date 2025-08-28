@@ -18,6 +18,7 @@ HEADERS = {
 def send_odl_request(method: str, url_suffix: str, data: Optional[Dict] = None, timeout: int = 30) -> requests.Response:
     """Helper function to send requests to ODL"""
     url = f"{ODL_BASE_URL}{url_suffix}"
+    print(f"Sending {method.upper()} request to ODL: {url} with data: {data}")
     try:
         response = requests.request(
             method,
@@ -134,7 +135,6 @@ def add_isolation_vlan(node_id:str, vlan_id: int = 4094) -> bool:
             "table_id": 1,
             "priority": 4000,
             "match": {
-                
                 "vlan-match": {
                 "vlan-id": {
                     "vlan-id": vlan_id, # Use a reserved VLAN ID for isolation
@@ -209,7 +209,9 @@ def add_default_flow(node_id:str) -> bool:
             "table_id": 1,
             "priority": 0,  # Lowest priority for default flow
             "flow-name": "default_flow",
-            "match": {}, # Match all packets
+            "match": {
+                # Match all packets (no specific criteria)
+            },
             "instructions": {
                 "instruction": [
                     {
@@ -261,7 +263,23 @@ def delete_default_table_flow(node_id:str) -> bool:
             return False 
 
 def add_vlan_flow(node_id:str, vlan_id:int, interface_name:str) -> bool:
-    """Add a flow to assign a VLAN to a specific port"""
+    """
+    Add a flow to assign a VLAN to a specific port.
+
+    The flow body matches packets entering the specified port, sets the VLAN ID, 
+    and then forwards the packet to table 1 for further processing.
+    The instructions include:
+      - Setting the VLAN ID on the packet using 'set-field'.
+      - Jumping to table 1 using 'go-to-table'.
+
+    Args:
+        node_id: The ID of the node (switch) to add the flow to.
+        vlan_id: The VLAN ID to assign to packets from the interface.
+        interface_name: The name of the interface/port to match.
+
+    Returns:
+        True if the flow was successfully added, False otherwise.
+    """
     port_number = get_port_number_by_name(node_id, interface_name)
     if not port_number:
         print(f"Port {interface_name} not found on node {node_id}")
@@ -275,7 +293,6 @@ def add_vlan_flow(node_id:str, vlan_id:int, interface_name:str) -> bool:
             "table_id": 0,
             "priority": 1000,
             "flow-name": f"vlan-on-interface-{interface_name}",
-            "cookie": 1997,
             "match": {
                 "in-port": port_number
             },
@@ -287,10 +304,15 @@ def add_vlan_flow(node_id:str, vlan_id:int, interface_name:str) -> bool:
                             "action": [
                                 {
                                     "order": 0,
+                                    "push-vlan-action": { "ethernet-type": 33024 } # 0x8100
+                                },
+                                {
+                                    "order": 1,
                                     "set-field": {
-                                        "vlan-match": {
+                                        "vlan-match": {        # This wrapper is REQUIRED by the ODL YANG model.
                                             "vlan-id": {
-                                                "vlan-id": vlan_id
+                                                "vlan-id": vlan_id,
+                                                "vlan-id-present": True # This means "apply/Set this VLAN ID"
                                             }
                                         }
                                     }
@@ -306,14 +328,15 @@ def add_vlan_flow(node_id:str, vlan_id:int, interface_name:str) -> bool:
                     }
                 ]
             },
-            "hard-timeout": 0,
-            "idle-timeout": 0,
-            "installHw": True, 
+            # "hard-timeout": 0,
+            # "idle-timeout": 0,
+            # "installHw": True, 
             "cookie": 1999 # Just a unique identifier
         }
     }
-    # Send the request to ODL
+   
     try:
+        # Send the request to ODL
         send_odl_request("put", flow_url, data=flow_body)
         return True 
     except requests.exceptions.RequestException:

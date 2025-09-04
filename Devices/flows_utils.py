@@ -221,7 +221,7 @@ def add_default_flow(node_id:str) -> bool:
                             {
                                 "order": 0,
                                 "output-action": {
-                                    "output-node-connector": "CONTROLLER",
+                                    "output-node-connector": "NORMAL", 
                                     "max-length": 65535  # Maximum length for output to controller
                                 }
                             }

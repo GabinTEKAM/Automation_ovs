@@ -110,7 +110,11 @@ class InterfaceIsolatedView(View):
 def interface_isolation(request):
     target_ip = request.data.get('ip_address')
     interface_name = request.data.get('interface_name').strip()
-    device = Apparato.objects.get(ip_address=target_ip)
+    device = Apparato.objects.get(ip_address=target_ip) 
+    if  ":" in interface_name:
+        interface_name = interface_name.split(":", 1)[1].strip()
+    if interface_name.endswith(","):
+        interface_name = interface_name[:-1].strip()
     vlan = VLAN.objects.get(vlan_description = "security",device=device ).vlan_number
     if  device.protocol=="SSH": 
         try:
@@ -130,6 +134,7 @@ def interface_isolation(request):
             interface.save()
             return Response({"success": True, "message": f"Interface {interface_name} isolated successfully."}) 
         except Exception as e:
+            print(f"Error isolating interface:{interface_name},  {str(e)}")
             return Response({"success": False, "error": str(e)}, status=500)
     else:
         try:
@@ -140,4 +145,5 @@ def interface_isolation(request):
                 interface.save()
             return Response({"success": True, "message": f"Interface {interface_name} isolated successfully."})
         except Exception as e:
+            print(f"Error isolating interface:{interface_name},  {str(e)}")
             return Response({"success": False, "error": str(e)}, status=500)

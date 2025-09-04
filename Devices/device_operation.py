@@ -65,6 +65,7 @@ class DeviceRegistrationView(View):
                     }
                     request.session.modified = True 
                 if ssh_devices:
+                    print("Processing SSH devices...")
                     process_ssh_devices(request)
                 if openflow_devices:
                     process_openflow_devices(request)

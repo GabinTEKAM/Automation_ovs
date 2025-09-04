@@ -20,6 +20,7 @@ def process_ssh_devices(request):
             
             try:
                 device = Apparato.objects.get(id=device_id) 
+                # Ensure the device has a VLAN object for isolation
                 vlan = VLAN.objects.get(vlan_description = "security",device=device )
                 # Prepare device parameters
                 device_params = {
@@ -29,6 +30,7 @@ def process_ssh_devices(request):
                     "password": device.decrypted_ssh_password,
                     "secret": device.decrypted_enable_password,
                 }
+                # Connect and create VLAN
                 netdev = NetworkDevice(device_params)   
                 netdev.create_vlan([{"vlan_id": vlan.vlan_number, "vlan_name": vlan.vlan_description}])
                 # Collect interfaces for the device

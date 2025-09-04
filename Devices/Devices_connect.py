@@ -109,7 +109,6 @@ class NetworkDevice:
                 **{k: v for k, v in vlan.items() if k not in ('vlan_id', 'vlan_name')},
                 **kwargs
             }
-
             try:
                 commands = self.template_loader.render(
                     self.device_type,

@@ -240,8 +240,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function renderIsolatedInterfacesTable() {
         if (!interfacesIsolated) return;
-        console.log('stateIsolated',  state.interfaces_isolated);
-        console.log(typeof(state.currentDevice));
         interfacesIsolated.innerHTML = state.interfaces_isolated
             .map(intf => {
                 return `

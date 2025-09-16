@@ -45,6 +45,69 @@
         color: #dc3545;
     }
 </style>
+<style>
+    /* Overlay styling */
+    .loadingOverlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0, 0, 0, 0.7);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        z-index: 9999;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.3s ease;
+    }
+
+    .loadingOverlay.active {
+        opacity: 1;
+        pointer-events: all;
+    }
+
+    .loadingOverlay-content {
+        background-color: rgba(255, 255, 255, 0.05); /* faint glass effect */
+        padding: 2rem;
+        text-align: center;
+        max-width: 400px;
+        width: 90%;
+        color: #ecf0f1;
+        border-radius: 16px;
+        backdrop-filter: blur(8px); /* glassmorphism effect */
+        box-shadow: 0 0 20px rgba(255, 255, 255, 0.2); /* soft glow */
+    }
+
+    .status-spinner {
+        width: 50px;
+        height: 50px;
+        border: 5px solid rgba(255,255,255,0.2);
+        border-top: 5px solid #3498db;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        margin: 0 auto 1.5rem;
+    }
+
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+
+    .loadingOverlay h3 {
+        margin-top: 0;
+        color: #ffffff;
+        text-shadow: 0 2px 8px rgba(0,0,0,0.8);
+    }
+
+    .loadingOverlay p {
+        color: rgba(255,255,255,0.9);
+        line-height: 1.5;
+        text-shadow: 0 1px 6px rgba(0,0,0,0.7);
+    }
+
+</style>
 {% endblock %}
 
 {% block content %}
@@ -162,6 +225,14 @@
         </div>
     </div>
 </div>
+<!-- Loading Overlay-->
+<div id="loadingOverlay" class="loadingOverlay">
+    <div class="loadingOverlay-content">
+        <div class="status-spinner"></div>
+        <h3>Registrazione in corso...</h3>
+        <p>Attendere mentre il dispositivo viene registrato...</p>
+    </div>
+</div>
 
 <!-- Status Toast -->
 <div class="position-fixed bottom-0 end-0 p-3" style="z-index: 11">
@@ -178,346 +249,86 @@
 {% block extra_js %}
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-// Utility functions
-function getCookie(name) {
-    let cookieValue = null;
-    if (document.cookie && document.cookie !== '') {
-        const cookies = document.cookie.split(';');
-        for (let i = 0; i < cookies.length; i++) {
-            const cookie = cookies[i].trim();
-            if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                break;
+    // Utility functions
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
             }
         }
+        return cookieValue;
     }
-    return cookieValue;
-}
 
-function showToast(message, type = 'info') {
-    const toast = document.getElementById('statusToast');
-    const toastBody = toast.querySelector('.toast-body');
-    
-    toast.className = 'toast';
-    toast.classList.add(`bg-${type}`);
-    toastBody.textContent = message;
-    new bootstrap.Toast(toast).show();
-}
-
-// Form management
-document.addEventListener('DOMContentLoaded', function() {
-    const formsContainer = document.getElementById('formsContainer');
-    const addFormBtn = document.getElementById('addFormBtn');
-    const saveBtn = document.getElementById('saveBtn');
-    const totalForms = document.getElementById('id_form-TOTAL_FORMS');
-    const formPrefix = 'form';
-    const toast = new bootstrap.Toast(document.getElementById('statusToast'));
-    
-    // Initialize all forms
-    function initializeForms() {
-        document.querySelectorAll('.gabino').forEach(row => {
-            // Hide system fields
-            row.querySelectorAll('input[name*="-DELETE"], input[name*="-id"]').forEach(input => {
-                input.style.display = 'none';
-            });
-            
-            // Setup protocol fields
-            updateProtocolFields(row);
-            
-            // Attach remove handler
-            attachRemoveHandler(row);
-            
-            // Hide already deleted rows
-            const deleteInput = row.querySelector('input[name*="-DELETE"]');
-            if (deleteInput && deleteInput.checked) {
-                row.classList.add('deleted-row');
-                row.style.display = 'none';
-            }
-        });
+    function showToast(message, type = 'info') {
+        const toast = document.getElementById('statusToast');
+        const toastBody = toast.querySelector('.toast-body');
+        
+        toast.className = 'toast';
+        toast.classList.add(`bg-${type}`);
+        toastBody.textContent = message;
+        new bootstrap.Toast(toast).show();
     }
-    
-    // Add new form
-    addFormBtn.addEventListener('click', function() {
-        const formCount = parseInt(totalForms.value);
-        const templateRow = document.querySelector('.gabino:not(.deleted-row)');
-        
-        if (!templateRow) return;
-        
-        const newRow = templateRow.cloneNode(true);
-        const newPrefix = formCount;
-        
-        // Update all inputs in the new row
-        newRow.querySelectorAll('input, select').forEach(input => {
-            if (input.name) {
-                input.name = input.name.replace(/-\d+-/, `-${newPrefix}-`);
-                input.id = input.id.replace(/-\d+-/, `-${newPrefix}-`);
-                input.value = '';
-                if (input.type === 'checkbox') input.checked = false;
-                input.classList.remove('is-invalid');
-            }
-        });
-        
-        // Clear errors
-        newRow.querySelectorAll('.errorlist').forEach(el => el.remove());
-        newRow.classList.remove('table-warning', 'deleted-row');
-        newRow.style.display = '';
-        newRow.setAttribute('data-form-id', `${formPrefix}-${newPrefix}`);
-        
-        // Add to container
-        formsContainer.appendChild(newRow);
-        totalForms.value = formCount + 1;
-        
-        // Initialize new row
-        updateProtocolFields(newRow);
-        attachRemoveHandler(newRow);
-    });
-    
-    // Remove form handler
-    function attachRemoveHandler(row) {
-        const removeBtn = row.querySelector('.remove-btn');
-        if (removeBtn) {
-            removeBtn.onclick = function() {
-                const visibleRows = Array.from(formsContainer.querySelectorAll('.gabino'))
-                    .filter(r => !r.classList.contains('deleted-row') && r.style.display !== 'none');
 
-                if (visibleRows.length <= 1) {
-                    showToast(" you can not delete the last entry.", "warning");
-                    return;
-                }
-
+    // Form management
+    document.addEventListener('DOMContentLoaded', function() {
+        const formsContainer = document.getElementById('formsContainer');
+        const addFormBtn = document.getElementById('addFormBtn');
+        const saveBtn = document.getElementById('saveBtn');
+        const totalForms = document.getElementById('id_form-TOTAL_FORMS');
+        const formPrefix = 'form';
+        const toast = new bootstrap.Toast(document.getElementById('statusToast'));
+        
+        // Initialize all forms
+        function initializeForms() {
+            document.querySelectorAll('.gabino').forEach(row => {
+                // Hide system fields
+                row.querySelectorAll('input[name*="-DELETE"], input[name*="-id"]').forEach(input => {
+                    input.style.display = 'none';
+                });
+                
+                // Setup protocol fields
+                updateProtocolFields(row);
+                
+                // Attach remove handler
+                attachRemoveHandler(row);
+                
+                // Hide already deleted rows
                 const deleteInput = row.querySelector('input[name*="-DELETE"]');
-                if (deleteInput) {
-                    deleteInput.checked = true;
-                    deleteInput.value = true;  // Ensure value is set
+                if (deleteInput && deleteInput.checked) {
                     row.classList.add('deleted-row');
                     row.style.display = 'none';
-
-                    const idInput = row.querySelector('input[name*="-id"]');
-                    if (idInput && idInput.value) {
-                        idInput.disabled = false;
-                    }
-                }
-            };
-        }    
-    }
-    
-    // Protocol field handling
-    function updateProtocolFields(row) {
-        const protocolSelect = row.querySelector('[name*="-protocol"]');
-        if (!protocolSelect) return;
-        
-        const protocol = protocolSelect.value;
-        const isSSH = protocol === 'SSH';
-        const isOpenFlow = protocol === 'OpenFlow';
-        const noProtocolSelected = !protocol; // Add this check
-
-        
-        // SSH fields
-        ['device_type', 'ssh_username', 'ssh_password', 'enable_password'].forEach(field => {
-            const input = row.querySelector(`[name*="-${field}"]`);
-            if (input) {
-                input.disabled = noProtocolSelected || !isSSH;
-                input.required = isSSH;
-                input.closest('td').classList.toggle('text-muted', !isSSH);
-                if (!isSSH) {
-                    input.value = null;  // Set value to "none" if not SSH
-                }
-            }
-        });
-        
-        
-    }
-    
-    // Protocol change handler
-    formsContainer.addEventListener('change', function(e) {
-        if (e.target.name.includes('-protocol')) {
-            updateProtocolFields(e.target.closest('.gabino'));
-        }
-    });
-    
-    // Form validation
-    function validateForm() {
-        let isValid = true;
-        const forms = document.querySelectorAll('#formsContainer .gabino:not(.deleted-row)');
-        
-        forms.forEach(row => {
-            // Clear previous validation
-            row.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
-            row.querySelectorAll('.invalid-feedback').forEach(el => el.remove());
-            
-            // Required field validation
-            const requiredFields = [
-                { name: 'device_name', message: 'Device name is required' },
-                { name: 'ip_address', message: 'Valid IP address is required' },
-                { name: 'protocol', message: 'Protocol is required' },
-                { name: 'device_layer', message: 'Layer is required' }
-            ];
-            
-            // Protocol-specific fields
-            const protocol = row.querySelector('[name*="-protocol"]').value;
-            if (protocol === 'SSH') {
-                requiredFields.push(
-                    { name: 'ssh_username', message: 'SSH username is required' },
-                    { name: 'ssh_password', message: 'SSH password is required' }
-                );
-            } 
-            
-            // Validate each required field
-            requiredFields.forEach(field => {
-                const input = row.querySelector(`[name*="-${field.name}"]`);
-                if (input && !input.value.trim()) {
-                    markFieldInvalid(input, field.message);
-                    isValid = false;
                 }
             });
-            
-            // IP address validation
-            const ipInput = row.querySelector('[name*="-ip_address"]');
-            if (ipInput && ipInput.value && !isValidIP(ipInput.value)) {
-                markFieldInvalid(ipInput, 'Invalid IP address format');
-                isValid = false;
-            }
-        });
-        
-        return isValid;
-    }
-    
-    function markFieldInvalid(input, message) {
-        input.classList.add('is-invalid');
-        const errorDiv = document.createElement('div');
-        errorDiv.className = 'invalid-feedback';
-        errorDiv.textContent = message;
-        input.parentNode.appendChild(errorDiv);
-    }
-    
-    function isValidIP(ip) {
-        const ipPattern = /^(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
-        return ipPattern.test(ip);
-    }
-    
-    // Form submission
-    saveBtn.addEventListener('click', function() {
-        if (validateForm()) {
-            document.getElementById('deviceForm').submit();
-        } else {
-            showToast('Please correct the errors before submitting', 'danger');
-        }
-    });
-    
-    // CSV Import Handling
-    document.getElementById('csvImportForm').addEventListener('submit', async function(e) {
-        e.preventDefault();
-        
-        const formData = new FormData();
-        formData.append('csv_file', document.querySelector('#csvImportForm input[type="file"]').files[0]);
-        
-        try {
-            const response = await fetch("{% url 'device-import' %}", {
-                method: 'POST',
-                body: formData,
-                headers: {
-                    'X-CSRFToken': getCookie('csrftoken')
-                }
-            });
-            
-            const data = await response.json();
-            
-            if (data.status === 'success') {
-                showCsvPreview(data.devices);
-            } else {
-                showToast(data.message || 'CSV processing failed', 'danger');
-            }
-        } catch (error) {
-            showToast('Network error during CSV import', 'danger');
-        }
-    });
-    
-    function showCsvPreview(devices) {
-        const previewBody = document.getElementById('csvPreviewBody');
-        previewBody.innerHTML = '';
-        
-        devices.forEach(device => {
-            const isValid = validateCsvRow(device);
-            const row = document.createElement('tr');
-            row.className = isValid ? '' : 'table-warning';
-            row.innerHTML = `
-                <td>${device.device_name || ''}</td>
-                <td>${device.ip_address || ''}</td>
-                <td>${isValid ? '✅ Valido' : '⚠️Formatto record  da verificare'}</td>
-            `;
-            previewBody.appendChild(row);
-        });
-        
-        new bootstrap.Modal(document.getElementById('csvPreviewModal')).show();
-    }
-    
-    function validateCsvRow(device) {
-        if (!device.device_name || !device.ip_address ||
-            !device.protocol || !device.device_layer) {
-            return false;
         }
         
-        if (device.protocol === 'SSH' && (!device.ssh_username || !device.ssh_password)) {
-            return false;
-        }
-        
-        return isValidIP(device.ip_address);
-    }
-    
-    // Confirm CSV Import
-    document.getElementById('confirmImportBtn').addEventListener('click', function() {
-        const modal = bootstrap.Modal.getInstance('#csvPreviewModal');
-        modal.hide();
-        
-        fetch("{% url 'device-import' %}", {
-            method: 'POST',
-            body: new FormData(document.getElementById('csvImportForm')),
-            headers: {
-                'X-CSRFToken': getCookie('csrftoken')
-            }
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.status === 'success') {
-                const validDevices = data.devices.filter(device => validateCsvRow(device));
-                addDevicesToFormset(validDevices);
-                showToast(`${validDevices.length} devices imported`, 'success');
-            }
-        });
-    });
-    
-    function addDevicesToFormset(devices) {
-        const formCount = parseInt(totalForms.value);
-        
-        devices.forEach((device, index) => {
-            const newPrefix = formCount + index;
-            const newRow = document.querySelector('.gabino:not(.deleted-row)').cloneNode(true);
+        // Add new form
+        addFormBtn.addEventListener('click', function() {
+            const formCount = parseInt(totalForms.value);
+            const templateRow = document.querySelector('.gabino:not(.deleted-row)');
             
-            // Update ALL fields including DELETE and id
-            newRow.querySelectorAll('[name], [id]').forEach(input => {
+            if (!templateRow) return;
+            
+            const newRow = templateRow.cloneNode(true);
+            const newPrefix = formCount;
+            
+            // Update all inputs in the new row
+            newRow.querySelectorAll('input, select').forEach(input => {
                 if (input.name) {
                     input.name = input.name.replace(/-\d+-/, `-${newPrefix}-`);
-                }
-                if (input.id) {
                     input.id = input.id.replace(/-\d+-/, `-${newPrefix}-`);
-                }
-                
-                // Set values for regular fields
-                if (device[input.name.split('-').pop()] && 
-                    !input.name.includes('-DELETE') && 
-                    !input.name.includes('-id')) {
-                    input.value = device[input.name.split('-').pop()];
+                    input.value = '';
+                    if (input.type === 'checkbox') input.checked = false;
+                    input.classList.remove('is-invalid');
                 }
             });
             
-            // Explicitly set DELETE checkbox
-            const deleteInput = newRow.querySelector('input[name*="-DELETE"]');
-            if (deleteInput) {
-                deleteInput.checked = false;
-                deleteInput.value = "1";  // Ensure value is set
-            }
-            
-            // Clear errors and reset state
+            // Clear errors
             newRow.querySelectorAll('.errorlist').forEach(el => el.remove());
             newRow.classList.remove('table-warning', 'deleted-row');
             newRow.style.display = '';
@@ -525,17 +336,287 @@ document.addEventListener('DOMContentLoaded', function() {
             
             // Add to container
             formsContainer.appendChild(newRow);
+            totalForms.value = formCount + 1;
             
-            // Initialize protocol fields
+            // Initialize new row
             updateProtocolFields(newRow);
             attachRemoveHandler(newRow);
         });
         
-        // Update form count
-        totalForms.value = formCount + devices.length;
-    }
-    // Initialize
-    initializeForms();
-});
+        // Remove form handler
+        function attachRemoveHandler(row) {
+            const removeBtn = row.querySelector('.remove-btn');
+            if (removeBtn) {
+                removeBtn.onclick = function() {
+                    const visibleRows = Array.from(formsContainer.querySelectorAll('.gabino'))
+                        .filter(r => !r.classList.contains('deleted-row') && r.style.display !== 'none');
+
+                    if (visibleRows.length <= 1) {
+                        showToast(" you can not delete the last entry.", "warning");
+                        return;
+                    }
+
+                    const deleteInput = row.querySelector('input[name*="-DELETE"]');
+                    if (deleteInput) {
+                        deleteInput.checked = true;
+                        deleteInput.value = true;  // Ensure value is set
+                        row.classList.add('deleted-row');
+                        row.style.display = 'none';
+
+                        const idInput = row.querySelector('input[name*="-id"]');
+                        if (idInput && idInput.value) {
+                            idInput.disabled = false;
+                        }
+                    }
+                };
+            }    
+        }
+        
+        // Protocol field handling
+        function updateProtocolFields(row) {
+            const protocolSelect = row.querySelector('[name*="-protocol"]');
+            if (!protocolSelect) return;
+            
+            const protocol = protocolSelect.value;
+            const isSSH = protocol === 'SSH';
+            const isOpenFlow = protocol === 'OpenFlow';
+            const noProtocolSelected = !protocol; // Add this check
+
+            
+            // SSH fields
+            ['device_type', 'ssh_username', 'ssh_password', 'enable_password'].forEach(field => {
+                const input = row.querySelector(`[name*="-${field}"]`);
+                if (input) {
+                    input.disabled = noProtocolSelected || !isSSH;
+                    input.required = isSSH;
+                    input.closest('td').classList.toggle('text-muted', !isSSH);
+                    if (!isSSH) {
+                        input.value = null;  // Set value to "none" if not SSH
+                    }
+                }
+            });
+            
+            
+        }
+        
+        // Protocol change handler
+        formsContainer.addEventListener('change', function(e) {
+            if (e.target.name.includes('-protocol')) {
+                updateProtocolFields(e.target.closest('.gabino'));
+            }
+        });
+        
+        // Form validation
+        function validateForm() {
+            let isValid = true;
+            const forms = document.querySelectorAll('#formsContainer .gabino:not(.deleted-row)');
+            
+            forms.forEach(row => {
+                // Clear previous validation
+                row.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
+                row.querySelectorAll('.invalid-feedback').forEach(el => el.remove());
+                
+                // Required field validation
+                const requiredFields = [
+                    { name: 'device_name', message: 'Hostname è richiesto' },
+                    { name: 'ip_address', message: 'Valido indirizzo IP è richiesto' },
+                    { name: 'protocol', message: 'Protocollo è richiesto' },
+                ];
+                
+                // Protocol-specific fields
+                const protocol = row.querySelector('[name*="-protocol"]').value;
+                if (protocol === 'SSH') {
+                    requiredFields.push(
+                        { name: 'ssh_username', message: 'SSH username _ ' },
+                        { name: 'ssh_password', message: 'SSH password is required' }
+                    );
+                } 
+                
+                // Validate each required field
+                requiredFields.forEach(field => {
+                    const input = row.querySelector(`[name*="-${field.name}"]`);
+                    if (input && !input.value.trim()) {
+                        markFieldInvalid(input, field.message);
+                        isValid = false;
+                    }
+                });
+                
+                // IP address validation
+                const ipInput = row.querySelector('[name*="-ip_address"]');
+                if (ipInput && ipInput.value && !isValidIP(ipInput.value)) {
+                    markFieldInvalid(ipInput, 'Invalid IP address format');
+                    isValid = false;
+                }
+            });
+            
+            return isValid;
+        }
+        
+        function markFieldInvalid(input, message) {
+            input.classList.add('is-invalid');
+            const errorDiv = document.createElement('div');
+            errorDiv.className = 'invalid-feedback';
+            errorDiv.textContent = message;
+            input.parentNode.appendChild(errorDiv);
+        }
+        
+        function isValidIP(ip) {
+            const ipPattern = /^(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
+            return ipPattern.test(ip);
+        }
+        
+        // Form submission
+        saveBtn.addEventListener('click', function() {
+            if (validateForm()) {
+                showLoadingOverlay();
+                document.getElementById('deviceForm').submit();
+            } else {
+                showToast('Please correct the errors before submitting', 'danger');
+            }
+        });
+        
+        // CSV Import Handling
+        document.getElementById('csvImportForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData();
+            formData.append('csv_file', document.querySelector('#csvImportForm input[type="file"]').files[0]);
+            
+            try {
+                const response = await fetch("{% url 'device-import' %}", {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        'X-CSRFToken': getCookie('csrftoken')
+                    }
+                });
+                
+                const data = await response.json();
+                
+                if (data.status === 'success') {
+                    showCsvPreview(data.devices);
+                } else {
+                    showToast(data.message || 'CSV processing failed', 'danger');
+                }
+            } catch (error) {
+                showToast('Network error during CSV import', 'danger');
+            }
+        });
+        
+        function showCsvPreview(devices) {
+            const previewBody = document.getElementById('csvPreviewBody');
+            previewBody.innerHTML = '';
+            
+            devices.forEach(device => {
+                const isValid = validateCsvRow(device);
+                const row = document.createElement('tr');
+                row.className = isValid ? '' : 'table-warning';
+                row.innerHTML = `
+                    <td>${device.device_name || ''}</td>
+                    <td>${device.ip_address || ''}</td>
+                    <td>${isValid ? '✅ Valido' : '⚠️Formatto record  da verificare'}</td>
+                `;
+                previewBody.appendChild(row);
+            });
+            
+            new bootstrap.Modal(document.getElementById('csvPreviewModal')).show();
+        }
+        
+        function validateCsvRow(device) {
+            if (!device.device_name || !device.ip_address ||
+                !device.protocol || !device.device_layer) {
+                return false;
+            }
+            
+            if (device.protocol === 'SSH' && (!device.ssh_username || !device.ssh_password)) {
+                return false;
+            }
+            
+            return isValidIP(device.ip_address);
+        }
+        
+        // Confirm CSV Import
+        document.getElementById('confirmImportBtn').addEventListener('click', function() {
+            const modal = bootstrap.Modal.getInstance('#csvPreviewModal');
+            modal.hide();
+            
+            fetch("{% url 'device-import' %}", {
+                method: 'POST',
+                body: new FormData(document.getElementById('csvImportForm')),
+                headers: {
+                    'X-CSRFToken': getCookie('csrftoken')
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    const validDevices = data.devices.filter(device => validateCsvRow(device));
+                    addDevicesToFormset(validDevices);
+                    showToast(`${validDevices.length} devices imported`, 'success');
+                }
+            });
+        });
+        
+        function addDevicesToFormset(devices) {
+            const formCount = parseInt(totalForms.value);
+            
+            devices.forEach((device, index) => {
+                const newPrefix = formCount + index;
+                const newRow = document.querySelector('.gabino:not(.deleted-row)').cloneNode(true);
+                
+                // Update ALL fields including DELETE and id
+                newRow.querySelectorAll('[name], [id]').forEach(input => {
+                    if (input.name) {
+                        input.name = input.name.replace(/-\d+-/, `-${newPrefix}-`);
+                    }
+                    if (input.id) {
+                        input.id = input.id.replace(/-\d+-/, `-${newPrefix}-`);
+                    }
+                    
+                    // Set values for regular fields
+                    if (device[input.name.split('-').pop()] && 
+                        !input.name.includes('-DELETE') && 
+                        !input.name.includes('-id')) {
+                        input.value = device[input.name.split('-').pop()];
+                    }
+                });
+                
+                // Explicitly set DELETE checkbox
+                const deleteInput = newRow.querySelector('input[name*="-DELETE"]');
+                if (deleteInput) {
+                    deleteInput.checked = false;
+                    deleteInput.value = "1";  // Ensure value is set
+                }
+                
+                // Clear errors and reset state
+                newRow.querySelectorAll('.errorlist').forEach(el => el.remove());
+                newRow.classList.remove('table-warning', 'deleted-row');
+                newRow.style.display = '';
+                newRow.setAttribute('data-form-id', `${formPrefix}-${newPrefix}`);
+                
+                // Add to container
+                formsContainer.appendChild(newRow);
+                
+                // Initialize protocol fields
+                updateProtocolFields(newRow);
+                attachRemoveHandler(newRow);
+            });
+            
+            // Update form count
+            totalForms.value = formCount + devices.length;
+        }
+        function showLoadingOverlay() {
+            const overlay = document.getElementById('loadingOverlay');
+            overlay.classList.add('active')
+        }
+
+        function hideLoadingOverlay() {
+            const overlay = document.getElementById('loadingOverlay');
+            overlay.classList.remove('active');
+        }
+        
+        // Initialize
+        initializeForms();
+    });
 </script>
 {% endblock %}

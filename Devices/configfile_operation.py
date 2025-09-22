@@ -33,28 +33,35 @@ class ConfigFileUploadView(View):
         form = ConfigFileUploadForm(request.POST, request.FILES)
         if not selected_device:
             messages.error(request, 'No device selected.')
-            return self.render_form(request, form)
+            return self.render_form(request, form) 
+        print("Selected Device:", selected_device)
+        print("Form Data:", form.data, form.files)
         if form.is_valid():
             configfile = form.save(commit=False)
             configfile.device = selected_device
-            configfile.save()
             if selected_device.protocol == 'SSH':
                 try:
                     netdev = NetworkDevice({
-                        "host": selected_device.ip_address,
-                        "device_type": selected_device.device_type,
-                        "username": selected_device.ssh_username,
-                        "password": selected_device.decrypted_ssh_password,
-                        "secret": selected_device.decrypted_enable_password,
+                    "host": selected_device.ip_address,
+                    "device_type": selected_device.device_type,
+                    "username": selected_device.ssh_username,
+                    "password": selected_device.decrypted_ssh_password,
+                    "secret": selected_device.decrypted_enable_password,
                     })
-                    # Call additionalConfig(device) to send config file
-                    netdev.additionalConfig(selected_device)
-                    messages.success(request, 'File uploaded and configuration sent to device.')
+                    # Use the uploaded file before saving to DB
+                    uploaded_file = request.FILES.get('conf_file')
+                    if uploaded_file:
+                        # You may need to read the file content
+                        try:
+                            netdev.additionalConfig(uploaded_file)
+                            messages.success(request, 'Configuration sent to device.')
+                        except Exception as config_error:
+                            messages.warning(request, f'Error sending configuration: {str(config_error)}')
                 except Exception as e:
-                    messages.warning(request, f'File uploaded, but SSH failed: {str(e)}')
-            else:
+                    messages.warning(request, f'SSH failed: {str(e)}')
+                configfile.save()
                 messages.success(request, 'File uploaded successfully.')
-            return redirect('configfile-upload')
+                return redirect('configfile-upload')
         else:
             messages.error(request, 'Error uploading file.')
         return self.render_form(request, form)

@@ -626,8 +626,8 @@
                                 <li><a class="dropdown-item" href="{% url 'create-vlan' %}"><i class="fas fa-network-wired me-2"></i>Creazione VLAN</a></li>
                                 <li><a class="dropdown-item" href="{% url 'vlan-list' %}"><i class="fas fa-list-ol me-2"></i>Elenco VLAN</a></li>
                                 <li><a class="dropdown-item" href="{% url 'interface-manager' %}"><i class="fas fa-plug me-2"></i>Assegnazione-VLAN/Interfacce</a></li>
-                                <li><a class="dropdown-item" href="{% url  'device-config-display' %}"><i class="fas fa-code me-2"></i>Show Device Config</a></li>
-                                <li><a class="dropdown-item" href="./app-calender.html"><i class="fas fa-sliders-h me-2"></i>Altre Configurazione</a></li>
+                                {% comment %} <li><a class="dropdown-item" href="{% url  'device-config-display' %}"><i class="fas fa-code me-2"></i>Show Device Config</a></li> {% endcomment %}
+                                <li><a class="dropdown-item" href="{% url 'configfile-upload' %}"><i class="fas fa-sliders-h me-2"></i>Altre Configurazione</a></li>
                             </ul>
                         </li>
                         

@@ -1,4 +1,5 @@
-from  django.urls import  path 
+from  django.urls import  path
+
 from  .views import * 
 
 urlpatterns = [
@@ -25,4 +26,6 @@ urlpatterns = [
     path('interface-discovery/', InterfaceDiscoveryView.as_view(), name='interface-discovery'),
     path('DeviceConfigDisplayView/', DeviceConfigDisplay.as_view(), name='device-config-display'),
     path("device-config-cli/", DeviceConfigCli.as_view(), name="device-config-cli"),
+    path("configfile-upload/<int:device_id>/", ConfigFileUploadView.as_view(), name="configfile-upload"),
+    path("configfile-upload/", ConfigFileUploadView.as_view(), name="configfile-upload"),
     ]

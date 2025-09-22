@@ -326,27 +326,31 @@ class NetworkDevice:
         finally:
             if self.connection:
                 self.disconnect()
-    @staticmethod   
-    # def parse_vlan_brief(vlan_output):
-    #     """Parse 'show vlan brief' into structured data (only active VLANs)"""
-    #     vlans = []
-    #     for line in vlan_output.split('\n'):
-    #         line = line.strip()  # Remove leading/trailing whitespace
-    #         if not line:  # Skip empty lines
-    #             continue
-    #         # Check if line starts with a VLAN ID (digits)
-    #         if re.match(r'^\d+', line):
-    #             parts = re.split(r'\s+',  line.strip(), maxsplit=3)  # Split on 2+ spaces
-    #             print("parts", parts)
-    #             if len(parts) >= 3 and parts[2] == "active":
-    #                 vlan = {
-    #                     'id': parts[0],
-    #                     'name': parts[1],
-    #                     'status': parts[2],
-    #                     'ports': parts[3] if len(parts) > 3 else ''
-    #                 }
-    #                 vlans.append(vlan)
-    #     return vlans
+    
+    def additionalConfig(self, device):
+        """
+        Send additional configuration from a file to the device.
+        """
+        try:
+            if not self.connection:
+                self.connect()
+            print("Applying additional configuration from file", device)
+            import tempfile
+            uploaded_file = device  # This is likely an InMemoryUploadedFile
+            with tempfile.NamedTemporaryFile(delete=False, suffix=".txt") as temp_file:
+                temp_path = Path(temp_file.name)
+                for chunk in uploaded_file.chunks():
+                    temp_file.write(chunk)
+            self.connection.send_config_from_file(str(temp_path))
+            print("Additional configuration applied successfully")
+            temp_path.unlink()  # Remove temp file after use
+        except Exception as e:
+            print(f"Failed to apply additional configuration: {str(e)}")
+            raise
+        finally:
+            if self.connection:
+                self.disconnect()
+   
 
     def parse_vlan_brief( vlan_output):
         """Parse 'show vlan brief' into structured data"""

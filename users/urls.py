@@ -1,5 +1,7 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path
+from django.conf import settings    
+from django.conf.urls.static import static
 from  .views import *
 
 urlpatterns = [
@@ -33,4 +35,4 @@ urlpatterns = [
     #     template_name='users/password_reset_complete.html'
     # ), name='password_reset_complete'),
 
-]
+]+ static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

@@ -1,49 +1,152 @@
 {% extends "index2.html" %}
 {% load static %}
 
+{% block title %}Registrazione Utente{% endblock title %} 
+{% block extra_head %}
+    <style>
+        /* Form Styling */
+        .form-control, .form-select {
+            border-radius: 8px;
+            padding: 0.75rem 1rem;
+            border: 2px solid #e9ecef;
+            transition: all 0.3s ease;
+            width: 100%;
+        }
+        
+        .form-control:focus, .form-select:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 0.2rem rgba(26, 42, 108, 0.25);
+        }
+        
+        .form-label {
+            font-weight: 600;
+            color: var(--primary-color);
+            margin-bottom: 0.5rem;
+        }
+        
+        .invalid-feedback {
+            display: block;
+            color: var(--danger-color);
+            font-size: 0.875em;
+            margin-top: 0.25rem;
+        }
+        
+        /* Make sure Django form fields have proper styling */
+        input[type="text"], 
+        input[type="email"], 
+        input[type="password"] {
+            display: block;
+            width: 100%;
+            padding: 0.75rem 1rem;
+            font-size: 1rem;
+            font-weight: 400;
+            line-height: 1.5;
+            color: #212529;
+            background-color: #fff;
+            background-clip: padding-box;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+        }
+        
+        input[type="text"]:focus, 
+        input[type="email"]:focus, 
+        input[type="password"]:focus {
+            color: #212529;
+            background-color: #fff;
+            border-color: var(--primary-color);
+            outline: 0;
+            box-shadow: 0 0 0 0.2rem rgba(26, 42, 108, 0.25);
+        }
+        
+        /* Error styling for Django form fields */
+        .errorlist {
+            color: var(--danger-color);
+            padding-left: 1.5rem;
+            margin-top: 0.25rem;
+            font-size: 0.875em;
+        }
+        
+        /* Button styling */
+        .btn-lg {
+            padding: 0.75rem 2rem;
+            font-size: 1.1rem;
+            border-radius: 10px;
+        }
+    </style>
+{% endblock extra_head %}
 {% block content %}
-
-
-
-    <h4 class="text-center mb-4">Registrazione  Utente</h4>
-    <form method="POST">
-        {% csrf_token %}
-        <fieldset class="form-group">
-            <div class="form-group">
-            <label for="id_first_name">Nome</label>
-            {{ form.first_name }}
-            {{ form.first_name.errors }}
-            </div>
-            
-            <div class="form-group">
-            <label for="id_surname">Cognome</label>
-            {{ form.surname }}
-            {{ form.surname.errors }}
-            </div>
-            
-            <div class="form-group">
-            <label for="id_email">Email</label>
-            {{ form.email }}
-            {{ form.email.errors }}
-            </div>
-            
-            <div class="form-group">
-            <label for="id_password1">Password</label>
-            {{ form.password1 }}
-            {{ form.password1.errors }}
-            </div>
-            
-            <div class="form-group">
-            <label for="id_password2">Confirm Password</label>
-            {{ form.password2 }}
-            {{ form.password2.errors }}
-            </div>
-            
-        </fieldset>
-        <div class="form-group">
-            <button class="btn btn-outline-info" type="submit">Salva</button>
+    <div class="card shadow-sm">
+        <div class="card-header">
+            <h4 class="mb-0 text-white text-center"><i class="fas fa-user-plus me-2"></i>Registrazione Utente</h4>
         </div>
-    </form>
+        <div class="card-body">
+            <form method="POST">
+                {% csrf_token %}
+                <fieldset class="form-group">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="id_first_name" class="form-label">Nome</label>
+                            {{ form.first_name }}
+                            {% if form.first_name.errors %}
+                            <div class="invalid-feedback d-block">
+                                {{ form.first_name.errors }}
+                            </div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="col-md-6 mb-3">
+                            <label for="id_surname" class="form-label">Cognome</label>
+                            {{ form.surname }}
+                            {% if form.surname.errors %}
+                            <div class="invalid-feedback d-block">
+                                {{ form.surname.errors }}
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="id_email" class="form-label">Email</label>
+                        {{ form.email }}
+                        {% if form.email.errors %}
+                        <div class="invalid-feedback d-block">
+                            {{ form.email.errors }}
+                        </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="id_password1" class="form-label">Password</label>
+                            {{ form.password1 }}
+                            {% if form.password1.errors %}
+                            <div class="invalid-feedback d-block">
+                                {{ form.password1.errors }}
+                            </div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="col-md-6 mb-3">
+                            <label for="id_password2" class="form-label">Conferma Password</label>
+                            {{ form.password2 }}
+                            {% if form.password2.errors %}
+                            <div class="invalid-feedback d-block">
+                                {{ form.password2.errors }}
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                </fieldset>
+                <div class="form-group text-center mt-4">
+                    <button class="btn btn-primary btn-lg" type="submit">
+                        <i class="fas fa-save me-2"></i>Salva
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
 
                         
 {% endblock content %}

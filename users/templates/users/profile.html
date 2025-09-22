@@ -55,9 +55,64 @@
                             </div>
                             
                             <div class="d-flex justify-content-end mt-4">
-                                <a href="" class="btn btn-primary me-2">
+                                <!-- Edit Profile Button triggers modal -->
+                                <a href="#" class="btn btn-primary me-2" data-bs-toggle="modal" data-bs-target="#editProfileModal">
                                     <i class="fas fa-edit me-1"></i> Modifica
                                 </a>
+
+                                <!-- Edit Profile Modal -->
+                                <div class="modal fade" id="editProfileModal" tabindex="-1" aria-labelledby="editProfileModalLabel" aria-hidden="true">
+                                  <div class="modal-dialog">
+                                    <div class="modal-content">
+                                      <form method="post" action="">
+                                        {% csrf_token %}
+                                        <div class="modal-header">
+                                          <h5 class="modal-title" id="editProfileModalLabel">Modifica Profilo</h5>
+                                          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                          <div class="mb-3">
+                                            <label for="first_name" class="form-label">Nome</label>
+                                            <input type="text" class="form-control" id="first_name" name="first_name" value="{{ user.first_name }}">
+                                          </div>
+                                          <div class="mb-3">
+                                            <label for="last_name" class="form-label">Cognome</label>
+                                            <input type="text" class="form-control" id="last_name" name="last_name" value="{{ user.last_name }}">
+                                          </div>
+                                          <div class="mb-3">
+                                            <label for="email" class="form-label">Email</label>
+                                            <input type="email" class="form-control" id="email" name="email" value="{{ user.email }}">
+                                          </div>
+                                        </div>
+                                        <div class="modal-footer">
+                                          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annulla</button>
+                                          <button type="button" class="btn btn-primary" id="submitProfileBtn">Salva</button>
+                                        </div>
+                                      </form>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <!-- Confirm Update Modal -->
+                                <div class="modal fade" id="confirmUpdateModal" tabindex="-1" aria-labelledby="confirmUpdateModalLabel" aria-hidden="true">
+                                  <div class="modal-dialog modal-sm">
+                                    <div class="modal-content">
+                                      <div class="modal-header">
+                                        <h5 class="modal-title" id="confirmUpdateModalLabel">Conferma Modifica</h5>
+                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
+                                      </div>
+                                      <div class="modal-body">
+                                        Sei sicuro di voler aggiornare il profilo?
+                                      </div>
+                                      <div class="modal-footer">
+                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">No</button>
+                                        <button type="button" class="btn btn-primary" id="confirmUpdateBtn">Sì</button>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                
                                 <a href="{% url 'password_change' %}" class="btn btn-outline-secondary">
                                     <i class="fas fa-key me-1"></i> Cambio Password
                                 </a>
@@ -92,4 +147,23 @@
         border-bottom: none;
     }
 </style>
+{% endblock %}
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        var submitBtn = document.getElementById('submitProfileBtn');
+        var confirmBtn = document.getElementById('confirmUpdateBtn');
+        var editModal = new bootstrap.Modal(document.getElementById('editProfileModal'));
+        var confirmModal = new bootstrap.Modal(document.getElementById('confirmUpdateModal'));
+        var form = document.querySelector('#editProfileModal form');
+
+        submitBtn.addEventListener('click', function() {
+            confirmModal.show();
+        });
+
+        confirmBtn.addEventListener('click', function() {
+            form.submit();
+        });
+    });
+</script> 
 {% endblock %}

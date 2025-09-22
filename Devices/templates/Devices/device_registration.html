@@ -108,6 +108,113 @@
     }
 
 </style>
+<style>
+    /* Enhanced Table Styling */
+    .form-table th {
+        background: rgba(26, 42, 108, 0.1);
+        color: var(--primary-color);
+        font-weight: 600;
+        white-space: nowrap;
+        padding: 1rem 0.75rem;
+    }
+    
+    .form-table td {
+        padding: 0.75rem;
+        vertical-align: middle;
+    }
+    
+    .gabino {
+        transition: all 0.3s ease;
+    }
+    
+    .gabino:hover {
+        background-color: rgba(26, 42, 108, 0.03);
+    }
+    
+    /* IP Address Field Styling */
+    input[name$="-ip_address"] {
+        min-width: 130px;
+        width: 16ch;
+    }
+    
+    /* Responsive Table Adjustments */
+    @media (max-width: 1200px) {
+        .form-table {
+            font-size: 0.9rem;
+        }
+        
+        input[name$="-ip_address"] {
+            min-width: 110px;
+            font-size: 0.85rem;
+        }
+    }
+    
+    @media (max-width: 992px) {
+        .table-responsive {
+            overflow-x: auto;
+        }
+        
+        .form-table {
+            min-width: 900px; /* Ensure table doesn't break on smaller screens */
+        }
+        
+        input[name$="-ip_address"] {
+            min-width: 100px;
+        }
+    }
+    
+    /* Form Control Styling */
+    .form-table select,
+    .form-table input:not([type="checkbox"]) {
+        width: 100%;
+        min-width: 80px;
+        padding: 0.5rem;
+        border: 1px solid #dee2e6;
+        border-radius: 4px;
+        font-size: 0.9rem;
+    }
+    
+    .form-table select:focus,
+    .form-table input:focus {
+        border-color: var(--primary-color);
+        box-shadow: 0 0 0 0.2rem rgba(26, 42, 108, 0.25);
+    }
+    
+    /* Required Field Indicator */
+    .required-field::after {
+        content: " *";
+        color: var(--danger-color);
+    }
+    
+    /* Error Styling */
+    .table-warning {
+        background-color: rgba(255, 193, 7, 0.1) !important;
+    }
+    
+    .errorlist {
+        margin: 0.25rem 0 0 0;
+        padding-left: 0;
+        list-style: none;
+        font-size: 0.8rem;
+        color: var(--danger-color);
+    }
+    
+    /* Button Styling in Table */
+    .remove-btn {
+        padding: 0.25rem 0.5rem;
+        border-radius: 4px;
+    }
+    
+    .deleted-row {
+        display: none !important;
+    }
+    /* Prevent IP column from shrinking in responsive table */
+    #deviceTable td:nth-child(2),
+    #deviceTable th:nth-child(2) {
+        white-space: nowrap;
+        min-width: 130px;
+    }
+</style>
 {% endblock %}
 
 {% block content %}
@@ -134,15 +241,15 @@
     </div>
 
     <!-- Device Registration Form -->
-    <div class="card">
+    <div class="card shadow-sm">
         <div class="card-header d-flex justify-content-between align-items-center">
-            <h5><i class="fas fa-server me-2"></i> Registrazione Nuovo  Apparato</h5>
+            <h5 class="mb-0 text-white"><i class="fas fa-server me-2"></i>Registrazione Nuovo Apparato</h5>
             <div>
-                <button type="button" class="btn btn-success me-2" id="saveBtn">
+                <button type="button" class="btn btn-light me-2" id="saveBtn">
                     <i class="fas fa-save me-2"></i>Salva
                 </button>
-                <button type="button" class="btn btn-secondary" id="addFormBtn">
-                    <i class="fas fa-plus me-2"></i>Aggiungi riga 
+                <button type="button" class="btn btn-light" id="addFormBtn">
+                    <i class="fas fa-plus me-2"></i>Aggiungi riga
                 </button>
             </div>
         </div>
@@ -153,36 +260,58 @@
                 {{ formset.management_form }}
                 
                 <div class="table-responsive">
-                    <table class="table verticle-middle table-hover form-table table-responsive-sm" id="deviceTable">
-                        <thead class="table-light">
+                    <table class="table table-hover form-table" id="deviceTable">
+                        <thead>
                             <tr>
                                 <th scope="col" class="required-field">Hostname</th>
                                 <th scope="col" class="required-field">IP Address</th>
                                 <th scope="col" class="required-field">Gestione</th>
                                 <th scope="col" style="display:none;">Layer</th>
-                                <th scope="col"  >Tipologia</th>
-                                
+                                <th scope="col">Tipologia</th>
                                 <th scope="col">SSH Username</th>
                                 <th scope="col">SSH Password</th>
                                 <th scope="col">Abilità Password</th>
-                                <th scope="col">Elimina riga</th>
+                                <th scope="col" width="100">Azioni</th>
                             </tr>
                         </thead>
                         <tbody id="formsContainer">
                             {% for form in formset %}
                             <tr class="gabino {% if form.errors %}table-warning{% endif %}" 
                                 data-form-id="{{ form.prefix }}">
-                                <td>{{ form.device_name }}{{ form.device_name.errors }}</td>
-                                <td>{{ form.ip_address }}{{ form.ip_address.errors }}</td>
-                                <td>{{ form.protocol }}{{ form.protocol.errors }}</td>
-                                <td style="display:none;">{{ form.device_layer }}{{ form.device_layer.errors }}</td>
-                                <td >{{ form.device_type }}{{ form.device_type.errors }}</td>
-                                
-                                <td>{{ form.ssh_username }}{{ form.ssh_username.errors }}</td>
-                                <td>{{ form.ssh_password }}{{ form.ssh_password.errors }}</td>
-                                <td>{{ form.enable_password }}{{ form.enable_password.errors }}</td>
                                 <td>
-                                    <button type="button" class="btn btn-sm btn-danger remove-btn">
+                                    {{ form.device_name }}
+                                    {{ form.device_name.errors }}
+                                </td>
+                                <td>
+                                    {{ form.ip_address }}
+                                    {{ form.ip_address.errors }}
+                                </td>
+                                <td>
+                                    {{ form.protocol }}
+                                    {{ form.protocol.errors }}
+                                </td>
+                                <td style="display:none;">
+                                    {{ form.device_layer }}
+                                    {{ form.device_layer.errors }}
+                                </td>
+                                <td>
+                                    {{ form.device_type }}
+                                    {{ form.device_type.errors }}
+                                </td>
+                                <td>
+                                    {{ form.ssh_username }}
+                                    {{ form.ssh_username.errors }}
+                                </td>
+                                <td>
+                                    {{ form.ssh_password }}
+                                    {{ form.ssh_password.errors }}
+                                </td>
+                                <td>
+                                    {{ form.enable_password }}
+                                    {{ form.enable_password.errors }}
+                                </td>
+                                <td class="text-center">
+                                    <button type="button" class="btn btn-sm btn-danger remove-btn" title="Elimina riga">
                                         <i class="fas fa-trash"></i>
                                     </button>
                                     {{ form.DELETE }}
@@ -194,6 +323,11 @@
                     </table>
                 </div>
             </form>
+        </div>
+        <div class="card-footer bg-light">
+            <small class="text-muted">
+                <i class="fas fa-info-circle me-1"></i>È possibile aggiungere più apparati contemporaneamente utilizzando il pulsante "Aggiungi riga"
+            </small>
         </div>
     </div>
 </div>

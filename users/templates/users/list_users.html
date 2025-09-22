@@ -39,9 +39,12 @@
                             <td>{{ user.date_joined|date:"M d, Y" }}</td>
                             <td class="text-center">
                                 <div class="btn-group" role="group">
-                                    <a href="" class="btn btn-sm btn-primary">
+                                    <!-- Edit Button triggers modal -->
+                                    <button type="button" class="btn btn-sm btn-primary" onclick="showEditModal({{ user.id }}, '{{ user.first_name }}', '{{ user.last_name }}', '{{ user.email }}')">
                                         <i class="fas fa-edit"></i> Modifica
-                                    </a>
+                                    </button>
+                                </div>
+
                                     <!-- Delete Button triggers modal -->
                                     <button type="button" class="btn btn-danger btn-sm delete-btn" onclick="showDeleteModal({{ user.id }}, '{{ user.username }}')">
                                         <i class="fas fa-trash"></i> Elimina
@@ -84,6 +87,40 @@
             </div>
         </div>
 
+        <!-- Edit User Modal -->
+        <div class="modal fade" id="editUserModal" tabindex="-1" aria-labelledby="editUserModalLabel" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form id="editUserForm" method="post" action="">
+                        {% csrf_token %}
+                        <div class="modal-header">
+                            <h5 class="modal-title" id="editUserModalLabel">Modifica Utente</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <input type="hidden" id="edit-user-id" name="user_id">
+                            <div class="mb-3">
+                                <label for="edit-first-name" class="form-label">Nome</label>
+                                <input type="text" class="form-control" id="edit-first-name" name="first_name" required>
+                            </div>
+                            <div class="mb-3">
+                                <label for="edit-last-name" class="form-label">Cognome</label>
+                                <input type="text" class="form-control" id="edit-last-name" name="last_name" required>
+                            </div>
+                            <div class="mb-3">
+                                <label for="edit-email" class="form-label">Email</label>
+                                <input type="email" class="form-control" id="edit-email" name="email" required>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annulla</button>
+                            <button type="submit" class="btn btn-primary">Salva modifiche</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
         <script>
             function showDeleteModal(userId, username) {
                 // Set username in modal
@@ -93,6 +130,17 @@
                 form.action = '/users/delete/' + userId + '/';
                 // Show modal (Bootstrap 5)
                 var modal = new bootstrap.Modal(document.getElementById('deleteUserModal'));
+                modal.show();
+            }
+
+            function showEditModal(userId, firstName, lastName, email) {
+                document.getElementById('edit-user-id').value = userId;
+                document.getElementById('edit-first-name').value = firstName;
+                document.getElementById('edit-last-name').value = lastName;
+                document.getElementById('edit-email').value = email;
+                var form = document.getElementById('editUserForm');
+                form.action = '/users/edit/' + userId + '/';
+                var modal = new bootstrap.Modal(document.getElementById('editUserModal'));
                 modal.show();
             }
         </script>

@@ -99,3 +99,9 @@ class ApparatoUpdateForm(forms.ModelForm):
         if self.has_interfaces:
             self.fields['protocol'].disabled = True
             self.fields['device_type'].disabled = True
+
+# Config file upload form (exclude device, handle in view)
+class ConfigFileUploadForm(forms.ModelForm):
+    class Meta:
+        model = Configfile
+        fields = ['conf_file']

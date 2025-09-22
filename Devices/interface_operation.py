@@ -23,13 +23,16 @@ class InterfaceManagerView(TemplateView):
         """Get context data for rendering the interface manager"""
         context = super().get_context_data(**kwargs)
         context['devices'] = Apparato.objects.all().order_by('device_name')
-        if 'device_id' in self.kwargs:
-            device_id = self.kwargs['device_id']
+        if 'device_id' in self.kwargs or  "device" in self.request.GET:
+            device_id = self.kwargs.get('device_id') or self.request.GET.get('device')
+            print(f"Selected device ID: {device_id}")
             selected_device = Apparato.objects.filter(id=device_id).first()
             context["devices"] = Apparato.objects.all().order_by('device_name')
-            context['selected_device'] = selected_device.id
+            context['selected_device'] = selected_device
+            print(f'context', context)
             return context
         context['selected_device'] = None
+        print(f'context', context)
         return context
 
 @method_decorator(login_required, name='dispatch')

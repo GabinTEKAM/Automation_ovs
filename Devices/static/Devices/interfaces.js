@@ -13,7 +13,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const csvPreviewModal = new bootstrap.Modal('#csvPreviewModal');
     const statusToast = new bootstrap.Toast('#statusToast');
     const loadingOverlay = document.getElementById('loadingOverlay');
-
+    const statusUrlTemplate = deviceSelect.dataset.statusUrlTemplate;
+    const interfaceUrlTemplate = deviceSelect.dataset.interfaceUrlTemplate;
     // Application state
     const state = {
         currentDevice: null,
@@ -22,40 +23,35 @@ document.addEventListener('DOMContentLoaded', function() {
         csvData: []
     };
 
-    // Event listeners
-    deviceSelect.addEventListener('change', () => {
-        loadDeviceInterfaces();
-        deviceStatus();
-    });  
+    // // Event listeners
+    // deviceSelect.addEventListener('change', () => {
+    //     loadDeviceInterfaces();
+    //     deviceStatus();
+    // });  
+
     // csvImportForm.addEventListener('submit', handleCsvImport);
     applyConfigBtn.addEventListener('click', applyConfiguration);
     document.getElementById('applyCsvBtn').addEventListener('click', applyValidCsvEntries);
     // document.getElementById('resetConfigBtn').addEventListener('click', resetInterfaceConfig);
     
-    // Check if device is selected on page load
-    if (deviceSelect.value) {
-        showLoading();
-        loadDeviceInterfaces();    
-        deviceStatus();
-    }
+    // // Check if device is selected on page load
+    // if (deviceSelect.value) {
+    //     showLoadingOverlay();
+    //     loadDeviceInterfaces();    
+    //     deviceStatus();
+    // }
 
+    // Prevent default form submission
+    deviceSelectForm.addEventListener('submit', function(e) {
+        e.preventDefault();
+    });
     // Main functions
     async function loadDeviceInterfaces() {
         state.currentDevice = deviceSelect.value;
-         // Always hide the isolated interfaces card initially
-        interfaceIsolatedCard.style.display = "none";
-        deviceStatusCard.style.display = "none"
-        applyConfigBtn.style.display = "none"
-        if (!state.currentDevice) {
-            interfaceConfigCard.style.display = 'none';
-            deviceStatusCard.style.display = "none"
-            // csvCard.style.display = "none";
-            document.getElementById('noInterfacesCard')?.remove();
-            return;
-        }
+        
 
         try {
-            showLoading();
+            showLoadingOverlay();
             const response = await fetch(`/api/device-config-api/?device_id=${state.currentDevice}`);
             const data = await response.json();
             
@@ -104,6 +100,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     renderIsolatedInterfacesTable()
                     interfaceIsolatedCard.style.display = "block";
                 }
+                else interfaceIsolatedCard.style.display = "none";
 
             } else {
                 showToast(data.message || 'Failed to load device data', 'danger');
@@ -111,34 +108,17 @@ document.addEventListener('DOMContentLoaded', function() {
         } catch (error) {
             showToast(`Network error: ${error.message}`, 'danger');
         } finally {
-            hideLoading();
+            hideLoadingOverlay();
         }
     }
 
-    async function deviceStatus() {
-        console.log('inside')
-        state.currentDevice = deviceSelect.value;
-        try {
-            const response = await fetch(`/api/device-status/?device_id=${state.currentDevice}`);
-            const data = await response.json();
-            console.log("data", data)
-            
-            if (data[0].status === 'up') {
-                applyConfigBtn.style.display = "block"
-                
-            } else {
-                deviceStatusCard.style.display = "block"
-            }
-        } catch (error) {
-            showToast(`Network error: ${error.message}`, 'danger');
-        } 
-    }
+    
 
     async function discoverInterfaces() {
         if (!state.currentDevice) return;
         
         try {
-            showLoading();
+            showLoadingOverlay();
             const response = await fetch(`/api/interface-discovery/?device_id=${state.currentDevice}`, {
                 method: 'GET',
                 headers: {
@@ -159,7 +139,7 @@ document.addEventListener('DOMContentLoaded', function() {
         } catch (error) {
             showToast(`Network error: ${error.message}`, 'danger');
         } finally {
-            hideLoading();
+            hideLoadingOverlay();
         }
     }
 
@@ -281,7 +261,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         try {
-            showLoading();
+            showLoadingOverlay();
             const formData = new FormData();
             formData.append('device_id', state.currentDevice);
             formData.append('csv_file', csvFile);
@@ -304,7 +284,7 @@ document.addEventListener('DOMContentLoaded', function() {
         } catch (error) {
             showToast(`CSV import failed: ${error.message}`, 'danger');
         } finally {
-            hideLoading();
+            hideLoadingOverlay();
         }
     } 
 
@@ -480,7 +460,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     try {
-        showLoading();
+        showLoadingOverlay();
         const response = await fetch('/api/device-config-api/', {
             method: 'POST',
             headers: {
@@ -500,7 +480,7 @@ document.addEventListener('DOMContentLoaded', function() {
     } catch (error) {
         showToast(`Network error: ${error.message}`, 'danger');
     } finally {
-        hideLoading();
+        hideLoadingOverlay();
     }
 }
 
@@ -596,12 +576,97 @@ document.addEventListener('DOMContentLoaded', function() {
         toastInstance.show();
     }
 
-    function showLoading() {
-        loadingOverlay.style.display = 'flex';
+    // Show loading overlay
+    function showLoadingOverlay() {
+        loadingOverlay.classList.add('active');
+    }
+    // Hide loading overlay
+    function hideLoadingOverlay() {
+        loadingOverlay.classList.remove('active');
+    }
+    
+    // ================================
+    // 🔹 DEVICE STATUS LOGIC (global)
+    // ================================
+    
+    async function fetchDeviceStatus(deviceId) {
+        try {
+            const statusURL = statusUrlTemplate.replace("0", deviceId);
+            console.log("Fetching device status from:", statusURL);
+            const response = await fetch(statusURL);
+            return await response.json();
+        } catch (error) {
+            console.error("Error fetching device status:", error);
+            showToast("Failed to fetch device status", "danger");
+            return null;
+        }
     }
 
-    function hideLoading() {
-        loadingOverlay.style.display = 'none';
+    // Device select change → check status → submit
+    console.log("Device select element:", deviceSelect);
+    if (deviceSelect) {
+
+
+        deviceSelect.addEventListener('change', async function() {
+            const deviceId = this.value;
+            if (!deviceId) return;
+            console.log("Selected device ID:", deviceId);
+            // Update the form action to include the device ID in the path
+            const newAction = interfaceUrlTemplate.replace("0", deviceId);
+            deviceSelectForm.setAttribute('action', newAction);
+
+            showLoadingOverlay();
+            const status = await fetchDeviceStatus(deviceId);
+            hideLoadingOverlay();
+            // ✅ Update the URL in the address bar WITHOUT reloading the page
+            window.history.pushState({}, '', newAction);
+
+            if (!status) return;
+
+            if (status[0].status === 'up') {
+                console.log("Device is up");
+                // Redirect to the correct URL with device ID
+                
+                interfaceConfigCard.style.display = 'block';
+                interfaceIsolatedCard.style.display= "block";
+                document.querySelector('.device-down-card').style.display = 'none';
+                loadDeviceInterfaces();
+                
+            } else {
+                // Redirect to the correct URL with device ID
+                console.log("Device is down");
+                interfaceConfigCard.style.display = 'none';
+                interfaceIsolatedCard.style.display= 'none';
+                document.querySelector('.device-down-card').style.display = 'block';
+            }
+        });
+
+        
+
+        // On load with preselected device → check status once
+        if (deviceSelect.value) {
+            const deviceId = deviceSelect.value;
+            
+            (async () => {
+                showLoadingOverlay();
+                const status = await fetchDeviceStatus(deviceSelect.value);
+                if (!status) return hideLoadingOverlay(); 
+                
+
+                if (status[0].status === 'up') {
+                    hideLoadingOverlay();
+                    interfaceConfigCard.style.display = 'block';
+                    interfaceIsolatedCard.style.display= "block";
+                    document.querySelector('.device-down-card').style.display = 'none';
+                    loadDeviceInterfaces();
+                } else {
+                    hideLoadingOverlay();
+                    interfaceConfigCard.style.display = 'none';
+                    interfaceIsolatedCard.style.display= 'none';
+                    document.querySelector('.device-down-card').style.display = 'block';
+                }
+            })();
+        }
     }
 
 });

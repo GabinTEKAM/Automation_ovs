@@ -240,321 +240,321 @@
 {% block extra_js %}
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        // --- Global elements ---
-        const deviceSelect = document.getElementById('deviceSelect');
-        const deviceSelectForm = document.getElementById('deviceSelectForm');
-        const toastEl = document.getElementById('statusToast');
-        const toastBody = toastEl.querySelector('.toast-body');
-        let toastInstance = new bootstrap.Toast(toastEl);
-
-        // Prevent default form submission
-        deviceSelectForm.addEventListener('submit', function(e) {
-            e.preventDefault();
-        });
-
-
-        // ================================
-        // 🔹 VLAN + CSV LOGIC (scoped)
-        // ================================
-        const formsContainer = document.getElementById('vlanFormsContainer');
-        const addBtn = document.getElementById('addVlanBtn');
-        const totalForms = document.getElementById('id_form-TOTAL_FORMS');
-        const csvForm = document.getElementById('csvImportForm');
-        const csvPreviewModal = new bootstrap.Modal(document.getElementById('csvPreviewModal'));
-        // Remove csvPreviewContainer and confirmCsvBtn since they do not exist
-
-        function getVisibleRows() {
-            return Array.from(document.querySelectorAll('.vlan-form-row:not(.deleted-row)'));
-        }
-
-        function initializeForms() {
-            document.querySelectorAll('.vlan-form-row').forEach(row => {
-                const deleteInput = row.querySelector('input[name*="-DELETE"]');
-                const removeBtn = row.querySelector('.remove-vlan-btn');
-                if (deleteInput && deleteInput.checked) {
-                    row.classList.add('deleted-row');
-                }
-                if (getVisibleRows().length <= 1 && removeBtn) {
-                    removeBtn.disabled = true;
-                }
-            });
-        }
-
-        function finalizeDeletedRows() {
-            document.querySelectorAll('.vlan-form-row').forEach(row => {
-                const deleteInput = row.querySelector('input[name*="-DELETE"]');
-                if (deleteInput && deleteInput.checked) {
-                    row.classList.add('deleted-row');
-                    row.querySelectorAll('input, select, textarea').forEach(input => {
-                        if (input !== deleteInput) {
-                            input.removeAttribute('required');
-                            input.disabled = true;
-                        }
-                    });
-                }
-            });
-        }
-
-        function showToast(message, type = 'info') {
+        document.addEventListener('DOMContentLoaded', function() {
+            // --- Global elements ---
+            const deviceSelect = document.getElementById('deviceSelect');
+            const deviceSelectForm = document.getElementById('deviceSelectForm');
             const toastEl = document.getElementById('statusToast');
             const toastBody = toastEl.querySelector('.toast-body');
-            const toastInstance = new bootstrap.Toast(toastEl);
-            
-            // Set background based on type but keep text white
-            toastEl.className = 'toast';
-            if (type === 'success') {
-                toastEl.style.background = 'linear-gradient(135deg, #28a745, #20c997)';
-            } else if (type === 'danger') {
-                toastEl.style.background = 'linear-gradient(135deg, #dc3545, #e83e8c)';
-            } else if (type === 'warning') {
-                toastEl.style.background = 'linear-gradient(135deg, #ffc107, #fd7e14)';
-            } else {
-                toastEl.style.background = 'var(--primary-gradient)';
-            }
-            
-            toastBody.textContent = message;
-            toastBody.style.color = 'white'; // Force white text
-            toastInstance.show();
-        }
+            let toastInstance = new bootstrap.Toast(toastEl);
 
-        addBtn.addEventListener('click', function() {
-            const formCount = parseInt(totalForms.value);
-            console.log("Adding new VLAN form, current count:", formCount); 
-            const firstRow = document.querySelector('.vlan-form-row');
-            console.log("First row found:", firstRow);
-            if (!firstRow) return;
-
-            const newRow = firstRow.cloneNode(true);
-            const newPrefix = formCount;
-
-            newRow.querySelectorAll('input').forEach(input => {
-                if (input.name) {
-                    input.name = input.name.replace(/-\d+-/, `-${newPrefix}-`);
-                    input.id = input.id.replace(/-\d+-/, `-${newPrefix}-`);
-                    input.value = '';
-                    input.disabled = false;
-                    input.removeAttribute('required');
-                    if (input.type === 'checkbox') input.checked = false;
-                }
+            // Prevent default form submission
+            deviceSelectForm.addEventListener('submit', function(e) {
+                e.preventDefault();
             });
 
-            newRow.classList.remove('table-warning', 'deleted-row');
-            newRow.setAttribute('data-form-id', `form-${newPrefix}`);
-            newRow.querySelectorAll('.errorlist').forEach(el => el.remove());
 
-            const removeBtn = newRow.querySelector('.remove-vlan-btn');
-            if (removeBtn) removeBtn.disabled = false;
+            // ================================
+            // 🔹 VLAN + CSV LOGIC (scoped)
+            // ================================
+            const formsContainer = document.getElementById('vlanFormsContainer');
+            const addBtn = document.getElementById('addVlanBtn');
+            const totalForms = document.getElementById('id_form-TOTAL_FORMS');
+            const csvForm = document.getElementById('csvImportForm');
+            const csvPreviewModal = new bootstrap.Modal(document.getElementById('csvPreviewModal'));
+            // Remove csvPreviewContainer and confirmCsvBtn since they do not exist
 
-            formsContainer.appendChild(newRow);
-            totalForms.value = formCount + 1;
+            function getVisibleRows() {
+                return Array.from(document.querySelectorAll('.vlan-form-row:not(.deleted-row)'));
+            }
 
-            const visibleRows = getVisibleRows();
-            if (visibleRows.length > 1) {
-                visibleRows.forEach(row => {
-                    const btn = row.querySelector('.remove-vlan-btn');
-                    if (btn) btn.disabled = false;
+            function initializeForms() {
+                document.querySelectorAll('.vlan-form-row').forEach(row => {
+                    const deleteInput = row.querySelector('input[name*="-DELETE"]');
+                    const removeBtn = row.querySelector('.remove-vlan-btn');
+                    if (deleteInput && deleteInput.checked) {
+                        row.classList.add('deleted-row');
+                    }
+                    if (getVisibleRows().length <= 1 && removeBtn) {
+                        removeBtn.disabled = true;
+                    }
                 });
             }
-        });
-            
 
-        // 🗑 Remove VLAN row
-        formsContainer.addEventListener('click', function(e) {
-            if (e.target.closest('.remove-vlan-btn')) {
-                const row = e.target.closest('.vlan-form-row');
-                const deleteInput = row.querySelector('input[name*="-DELETE"]');
-
-                if (deleteInput) {
-                    deleteInput.checked = true;
-                    finalizeDeletedRows();
-
-                    const visibleRows = getVisibleRows();
-                    if (visibleRows.length === 0) {
-                        addBtn.click();
-                        showToast('Cannot delete the last VLAN entry', 'warning');
-                    }
-
-                    if (visibleRows.length <= 1) {
-                        visibleRows.forEach(row => {
-                            const btn = row.querySelector('.remove-vlan-btn');
-                            if (btn) btn.disabled = true;
+            function finalizeDeletedRows() {
+                document.querySelectorAll('.vlan-form-row').forEach(row => {
+                    const deleteInput = row.querySelector('input[name*="-DELETE"]');
+                    if (deleteInput && deleteInput.checked) {
+                        row.classList.add('deleted-row');
+                        row.querySelectorAll('input, select, textarea').forEach(input => {
+                            if (input !== deleteInput) {
+                                input.removeAttribute('required');
+                                input.disabled = true;
+                            }
                         });
                     }
-                }
-            }
-        });
-
-        document.getElementById('confirmImportBtn').addEventListener('click', function() {
-            const modal = bootstrap.Modal.getInstance('#csvPreviewModal');
-            const previewRows = document.querySelectorAll('#csvPreviewBody tr');
-            let importedCount = 0;
-            previewRows.forEach(row => {
-                if (!row.classList.contains('table-warning')) {
-                    const cells = row.querySelectorAll('td');
-                    addBtn.click();
-                    const newRow = document.querySelector('.vlan-form-row:last-child');
-                    newRow.querySelector('input[name*="-vlan_number"]').value = cells[0].textContent;
-                    newRow.querySelector('input[name*="-vlan_description"]').value = cells[1].textContent;
-                    importedCount++;
-                }
-            });
-            modal.hide();
-            showToast(`Importate ${importedCount} VLAN`, 'success');
-            const visibleRows = getVisibleRows();
-            if (visibleRows.length > 1) {
-                visibleRows.forEach(row => {
-                    row.querySelector('.remove-vlan-btn').disabled = false;
                 });
             }
-        });
-
-        csvForm.addEventListener('submit', async function(e) {
-            e.preventDefault();
-            const file = document.getElementById('csvFile').files[0];
-            if (!file) {
-                showToast('Please select a CSV file', 'warning');
-                return;
-            }
-            try {
-                const text = await file.text();
-                const lines = text.split(/\r?\n/).filter(line => line.trim());
-                if (lines.length < 2) {
-                    showToast('CSV file is empty or invalid', 'warning');
-                    return;
-                }
-                const devices = [];
-                const header = lines[0].toLowerCase().split(',');
-                const vlanNumberIndex = header.findIndex(h => h.includes('number'));
-                const descIndex = header.findIndex(h => h.includes('description'));
-                if (vlanNumberIndex === -1 || descIndex === -1) {
-                    showToast('Invalid CSV format. Expected columns: vlan_number,description', 'danger');
-                    return;
-                }
-                for (let i = 1; i < lines.length; i++) {
-                    const values = lines[i].split(',');
-                    if (values.length < 2) continue;
-                    devices.push({
-                        vlan_number: values[vlanNumberIndex].trim(),
-                        vlan_description: values[descIndex].trim(),
-                        is_valid: /^\d+$/.test(values[vlanNumberIndex].trim())
-                    });
-                }
-                showCsvPreview(devices);
-            } catch (error) {
-                showToast('Error processing CSV file', 'danger');
-                console.error(error);
-            }
-        });
-
-        function showCsvPreview(devices) {
-            const previewBody = document.getElementById('csvPreviewBody');
-            previewBody.innerHTML = '';
-            devices.forEach(device => {
-                const row = document.createElement('tr');
-                if (!device.is_valid) row.classList.add('table-warning');
-                row.innerHTML = `
-                    <td>${device.vlan_number}</td>
-                    <td>${device.vlan_description}</td>
-                    <td>${device.is_valid ? '✅ Valid' : '⚠️ Invalid VLAN number'}</td>
-                `;
-                previewBody.appendChild(row);
-            });
-            new bootstrap.Modal(document.getElementById('csvPreviewModal')).show();
-        }
-
-        // Initialize VLAN forms on load
-        initializeForms();
-        finalizeDeletedRows();
-        
-
-        // ================================
-        // 🔹 DEVICE STATUS LOGIC (global)
-        // ================================
-        async function fetchDeviceStatus(deviceId) {
-            try {
-                const response = await fetch("{% url 'device-status' 0 %}".replace("0", deviceId));
-                return await response.json();
-            } catch (error) {
-                showToast("Failed to fetch device status", "danger");
-                return null;
-            }
-        }
-        // Show loading overlay
-        function showLoadingOverlay() {
-            const overlay = document.getElementById('loadingOverlay');
-            overlay.classList.add('active');
-        }
-        // Hide loading overlay
-        function hideLoadingOverlay() {
-            const overlay = document.getElementById('loadingOverlay');
-            overlay.classList.remove('active');
-        }
-
-        // Device select change → check status → submit
-        console.log("Device select element:", deviceSelect);
-        if (deviceSelect) {
-
-            deviceSelect.addEventListener('change', async function() {
-                const deviceId = this.value;
-                if (!deviceId) return;
-
-                // Update the form action to include the device ID in the path
-                const newAction = "{% url 'create-vlan' 0 %}".replace("0", deviceId);
-                deviceSelectForm.setAttribute('action', newAction);
-
-                showLoadingOverlay();
-                const status = await fetchDeviceStatus(deviceId);
-                hideLoadingOverlay();
-
-                if (!status) return;
-
-                if (status[0].status === 'up') {
-                    document.getElementById('deviceConfigContent').style.display = 'block';
-                    document.querySelector('.device-down-card').style.display = 'none';
-
-                    // Redirect to the correct URL with device ID
-                    window.location.href = newAction;
-                } else {
-                    document.getElementById('deviceConfigContent').style.display = 'none';
-                    document.querySelector('.device-down-card').style.display = 'block';
-                    showToast("Selected device is down", "warning");
-                    // Redirect to the correct URL with device ID
-                    window.location.href = newAction;
-                }
-            });
 
             function showToast(message, type = 'info') {
+                const toastEl = document.getElementById('statusToast');
+                const toastBody = toastEl.querySelector('.toast-body');
+                const toastInstance = new bootstrap.Toast(toastEl);
+                
+                // Set background based on type but keep text white
                 toastEl.className = 'toast';
-                toastEl.classList.add(`bg-${type}`);
+                if (type === 'success') {
+                    toastEl.style.background = 'linear-gradient(135deg, #28a745, #20c997)';
+                } else if (type === 'danger') {
+                    toastEl.style.background = 'linear-gradient(135deg, #dc3545, #e83e8c)';
+                } else if (type === 'warning') {
+                    toastEl.style.background = 'linear-gradient(135deg, #ffc107, #fd7e14)';
+                } else {
+                    toastEl.style.background = 'var(--primary-gradient)';
+                }
+                
                 toastBody.textContent = message;
+                toastBody.style.color = 'white'; // Force white text
                 toastInstance.show();
             }
 
-            // On load with preselected device → check status once
-            if (deviceSelect.value) {
-                const deviceId = deviceSelect.value;
-                const newAction = "{% url 'create-vlan' 0 %}".replace("0", deviceId);
-                deviceSelectForm.setAttribute('action', newAction);
-                console.log("Checking device status on load...");
-                (async () => {
+            addBtn.addEventListener('click', function() {
+                const formCount = parseInt(totalForms.value);
+                console.log("Adding new VLAN form, current count:", formCount); 
+                const firstRow = document.querySelector('.vlan-form-row');
+                console.log("First row found:", firstRow);
+                if (!firstRow) return;
+
+                const newRow = firstRow.cloneNode(true);
+                const newPrefix = formCount;
+
+                newRow.querySelectorAll('input').forEach(input => {
+                    if (input.name) {
+                        input.name = input.name.replace(/-\d+-/, `-${newPrefix}-`);
+                        input.id = input.id.replace(/-\d+-/, `-${newPrefix}-`);
+                        input.value = '';
+                        input.disabled = false;
+                        input.removeAttribute('required');
+                        if (input.type === 'checkbox') input.checked = false;
+                    }
+                });
+
+                newRow.classList.remove('table-warning', 'deleted-row');
+                newRow.setAttribute('data-form-id', `form-${newPrefix}`);
+                newRow.querySelectorAll('.errorlist').forEach(el => el.remove());
+
+                const removeBtn = newRow.querySelector('.remove-vlan-btn');
+                if (removeBtn) removeBtn.disabled = false;
+
+                formsContainer.appendChild(newRow);
+                totalForms.value = formCount + 1;
+
+                const visibleRows = getVisibleRows();
+                if (visibleRows.length > 1) {
+                    visibleRows.forEach(row => {
+                        const btn = row.querySelector('.remove-vlan-btn');
+                        if (btn) btn.disabled = false;
+                    });
+                }
+            });
+                
+
+            // 🗑 Remove VLAN row
+            formsContainer.addEventListener('click', function(e) {
+                if (e.target.closest('.remove-vlan-btn')) {
+                    const row = e.target.closest('.vlan-form-row');
+                    const deleteInput = row.querySelector('input[name*="-DELETE"]');
+
+                    if (deleteInput) {
+                        deleteInput.checked = true;
+                        finalizeDeletedRows();
+
+                        const visibleRows = getVisibleRows();
+                        if (visibleRows.length === 0) {
+                            addBtn.click();
+                            showToast('Cannot delete the last VLAN entry', 'warning');
+                        }
+
+                        if (visibleRows.length <= 1) {
+                            visibleRows.forEach(row => {
+                                const btn = row.querySelector('.remove-vlan-btn');
+                                if (btn) btn.disabled = true;
+                            });
+                        }
+                    }
+                }
+            });
+
+            document.getElementById('confirmImportBtn').addEventListener('click', function() {
+                const modal = bootstrap.Modal.getInstance('#csvPreviewModal');
+                const previewRows = document.querySelectorAll('#csvPreviewBody tr');
+                let importedCount = 0;
+                previewRows.forEach(row => {
+                    if (!row.classList.contains('table-warning')) {
+                        const cells = row.querySelectorAll('td');
+                        addBtn.click();
+                        const newRow = document.querySelector('.vlan-form-row:last-child');
+                        newRow.querySelector('input[name*="-vlan_number"]').value = cells[0].textContent;
+                        newRow.querySelector('input[name*="-vlan_description"]').value = cells[1].textContent;
+                        importedCount++;
+                    }
+                });
+                modal.hide();
+                showToast(`Importate ${importedCount} VLAN`, 'success');
+                const visibleRows = getVisibleRows();
+                if (visibleRows.length > 1) {
+                    visibleRows.forEach(row => {
+                        row.querySelector('.remove-vlan-btn').disabled = false;
+                    });
+                }
+            });
+
+            csvForm.addEventListener('submit', async function(e) {
+                e.preventDefault();
+                const file = document.getElementById('csvFile').files[0];
+                if (!file) {
+                    showToast('Please select a CSV file', 'warning');
+                    return;
+                }
+                try {
+                    const text = await file.text();
+                    const lines = text.split(/\r?\n/).filter(line => line.trim());
+                    if (lines.length < 2) {
+                        showToast('CSV file is empty or invalid', 'warning');
+                        return;
+                    }
+                    const devices = [];
+                    const header = lines[0].toLowerCase().split(',');
+                    const vlanNumberIndex = header.findIndex(h => h.includes('number'));
+                    const descIndex = header.findIndex(h => h.includes('description'));
+                    if (vlanNumberIndex === -1 || descIndex === -1) {
+                        showToast('Invalid CSV format. Expected columns: vlan_number,description', 'danger');
+                        return;
+                    }
+                    for (let i = 1; i < lines.length; i++) {
+                        const values = lines[i].split(',');
+                        if (values.length < 2) continue;
+                        devices.push({
+                            vlan_number: values[vlanNumberIndex].trim(),
+                            vlan_description: values[descIndex].trim(),
+                            is_valid: /^\d+$/.test(values[vlanNumberIndex].trim())
+                        });
+                    }
+                    showCsvPreview(devices);
+                } catch (error) {
+                    showToast('Error processing CSV file', 'danger');
+                    console.error(error);
+                }
+            });
+
+            function showCsvPreview(devices) {
+                const previewBody = document.getElementById('csvPreviewBody');
+                previewBody.innerHTML = '';
+                devices.forEach(device => {
+                    const row = document.createElement('tr');
+                    if (!device.is_valid) row.classList.add('table-warning');
+                    row.innerHTML = `
+                        <td>${device.vlan_number}</td>
+                        <td>${device.vlan_description}</td>
+                        <td>${device.is_valid ? '✅ Valid' : '⚠️ Invalid VLAN number'}</td>
+                    `;
+                    previewBody.appendChild(row);
+                });
+                new bootstrap.Modal(document.getElementById('csvPreviewModal')).show();
+            }
+
+            // Initialize VLAN forms on load
+            initializeForms();
+            finalizeDeletedRows();
+            
+
+            // ================================
+            // 🔹 DEVICE STATUS LOGIC (global)
+            // ================================
+            async function fetchDeviceStatus(deviceId) {
+                try {
+                    const response = await fetch("{% url 'device-status' 0 %}".replace("0", deviceId));
+                    return await response.json();
+                } catch (error) {
+                    showToast("Failed to fetch device status", "danger");
+                    return null;
+                }
+            }
+            // Show loading overlay
+            function showLoadingOverlay() {
+                const overlay = document.getElementById('loadingOverlay');
+                overlay.classList.add('active');
+            }
+            // Hide loading overlay
+            function hideLoadingOverlay() {
+                const overlay = document.getElementById('loadingOverlay');
+                overlay.classList.remove('active');
+            }
+
+            // Device select change → check status → submit
+            console.log("Device select element:", deviceSelect);
+            if (deviceSelect) {
+
+                deviceSelect.addEventListener('change', async function() {
+                    const deviceId = this.value;
+                    if (!deviceId) return;
+
+                    // Update the form action to include the device ID in the path
+                    const newAction = "{% url 'create-vlan' 0 %}".replace("0", deviceId);
+                    deviceSelectForm.setAttribute('action', newAction);
+
                     showLoadingOverlay();
-                    const status = await fetchDeviceStatus(deviceSelect.value);
-                    if (!status) return hideLoadingOverlay();
+                    const status = await fetchDeviceStatus(deviceId);
+                    hideLoadingOverlay();
+
+                    if (!status) return;
 
                     if (status[0].status === 'up') {
-                        hideLoadingOverlay();
                         document.getElementById('deviceConfigContent').style.display = 'block';
                         document.querySelector('.device-down-card').style.display = 'none';
 
+                        // Redirect to the correct URL with device ID
+                        window.location.href = newAction;
                     } else {
-                        hideLoadingOverlay();
                         document.getElementById('deviceConfigContent').style.display = 'none';
                         document.querySelector('.device-down-card').style.display = 'block';
+                        showToast("Selected device is down", "warning");
+                        // Redirect to the correct URL with device ID
+                        window.location.href = newAction;
                     }
-                })();
+                });
+
+                function showToast(message, type = 'info') {
+                    toastEl.className = 'toast';
+                    toastEl.classList.add(`bg-${type}`);
+                    toastBody.textContent = message;
+                    toastInstance.show();
+                }
+
+                // On load with preselected device → check status once
+                if (deviceSelect.value) {
+                    const deviceId = deviceSelect.value;
+                    const newAction = "{% url 'create-vlan' 0 %}".replace("0", deviceId);
+                    deviceSelectForm.setAttribute('action', newAction);
+                    console.log("Checking device status on load...");
+                    (async () => {
+                        showLoadingOverlay();
+                        const status = await fetchDeviceStatus(deviceSelect.value);
+                        if (!status) return hideLoadingOverlay();
+
+                        if (status[0].status === 'up') {
+                            hideLoadingOverlay();
+                            document.getElementById('deviceConfigContent').style.display = 'block';
+                            document.querySelector('.device-down-card').style.display = 'none';
+
+                        } else {
+                            hideLoadingOverlay();
+                            document.getElementById('deviceConfigContent').style.display = 'none';
+                            document.querySelector('.device-down-card').style.display = 'block';
+                        }
+                    })();
+                }
             }
-        }
-    });
+        });
     </script>
 {% endblock %}

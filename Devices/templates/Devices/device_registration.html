@@ -1,4 +1,4 @@
-{% extends "index.html" %}
+{% extends "index2.html" %}
 {% load static %}
 
 {% block extra_head %}
@@ -266,13 +266,25 @@
     }
 
     function showToast(message, type = 'info') {
-        const toast = document.getElementById('statusToast');
-        const toastBody = toast.querySelector('.toast-body');
+        const toastEl = document.getElementById('statusToast');
+        const toastBody = toastEl.querySelector('.toast-body');
+        const toastInstance = new bootstrap.Toast(toastEl);
         
-        toast.className = 'toast';
-        toast.classList.add(`bg-${type}`);
+        // Set background based on type but keep text white
+        toastEl.className = 'toast';
+        if (type === 'success') {
+            toastEl.style.background = 'linear-gradient(135deg, #28a745, #20c997)';
+        } else if (type === 'danger') {
+            toastEl.style.background = 'linear-gradient(135deg, #dc3545, #e83e8c)';
+        } else if (type === 'warning') {
+            toastEl.style.background = 'linear-gradient(135deg, #ffc107, #fd7e14)';
+        } else {
+            toastEl.style.background = 'var(--primary-gradient)';
+        }
+        
         toastBody.textContent = message;
-        new bootstrap.Toast(toast).show();
+        toastBody.style.color = 'white'; // Force white text
+        toastInstance.show();
     }
 
     // Form management

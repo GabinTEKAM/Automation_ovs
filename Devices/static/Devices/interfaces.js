@@ -575,15 +575,25 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Utility functions
     function showToast(message, type = 'info') {
-        const toast = document.getElementById('statusToast');
-        const toastBody = toast.querySelector('.toast-body');
+        const toastEl = document.getElementById('statusToast');
+        const toastBody = toastEl.querySelector('.toast-body');
+        const toastInstance = new bootstrap.Toast(toastEl);
         
-        // Set toast color
-        toast.className = 'toast';
-        toast.classList.add(`bg-${type}`);
+        // Set background based on type but keep text white
+        toastEl.className = 'toast';
+        if (type === 'success') {
+            toastEl.style.background = 'linear-gradient(135deg, #28a745, #20c997)';
+        } else if (type === 'danger') {
+            toastEl.style.background = 'linear-gradient(135deg, #dc3545, #e83e8c)';
+        } else if (type === 'warning') {
+            toastEl.style.background = 'linear-gradient(135deg, #ffc107, #fd7e14)';
+        } else {
+            toastEl.style.background = 'var(--primary-gradient)';
+        }
         
         toastBody.textContent = message;
-        statusToast.show();
+        toastBody.style.color = 'white'; // Force white text
+        toastInstance.show();
     }
 
     function showLoading() {

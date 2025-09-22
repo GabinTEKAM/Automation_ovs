@@ -1,85 +1,90 @@
-{% extends "index.html" %}  <!-- Assuming you have a base template -->
+{% extends "index2.html" %}  <!-- Assuming you have a base template -->
 
 {% block content %}
 <div class="container mt-4">
-    <h2 class="mb-4">Device Configuration Viewer</h2>
-    
-    <!-- Device Selection Dropdown -->
-    <div class="row mb-4">
-        <div class="col-md-6">
-            <div class="form-group">
-                <label for="deviceSelect">Select a Device:</label>
-                <select class="form-control" id="deviceSelect">
-                    <option value="">-- Select a Device --</option>
-                    {% for device in devices %}
-                        <option value="{{ device.id }}">{{ device.device_name }} ({{ device.ip_address }})</option>
-                    {% endfor %}
-                </select>
-            </div>
+    <div class="card">
+        <div class="card-header">
+            <h5 class="mb-0 text-white"><i class="fas fa-cogs me-2"></i>Device Configuration Viewer</h5>
         </div>
-    </div>
-    
-    <!-- Loading Indicator -->
-    <div id="loadingIndicator" class="text-center mb-4" style="display: none;">
-        <div class="spinner-border text-primary" role="status">
-            <span class="sr-only">Loading...</span>
-        </div>
-        <p>Loading configuration...</p>
-    </div>
-    
-    <!-- Error Display -->
-    <div id="errorAlert" class="alert alert-danger" style="display: none;"></div>
-    
-    <!-- Configuration Display -->
-    <div id="configDisplay" style="display: none;">
-        <!-- VLAN Configuration Card -->
-        <div class="card mb-4">
-            <div class="card-header bg-primary text-white">
-                <h5 class="mb-0">VLAN Configuration</h5>
-            </div>
-            <div class="card-body">
-                <div class="table-responsive">
-                    <table class="table table-striped table-hover">
-                        <thead class="thead-light">
-                            <tr>
-                                <th>VLAN ID</th>
-                                <th>Nome</th>
-                                <th>Interfacce</th>
-                            </tr>
-                        </thead>
-                        <tbody id="vlanDataBody">
-                            <!-- VLAN data will be inserted here -->
-                        </tbody>
-                    </table>
+        <div class="card-body">
+            <!-- Device Selection -->
+            <div class="row mb-4">
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label for="deviceSelect" class="form-label">Select a Device:</label>
+                        <select class="form-select" id="deviceSelect">
+                            <option value="">-- Select a Device --</option>
+                            {% for device in devices %}
+                                <option value="{{ device.id }}">{{ device.device_name }} ({{ device.ip_address }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
                 </div>
             </div>
-        </div>
-        
-        <!-- Interfaces Configuration Card -->
-        <div class="card">
-            <div class="card-header bg-primary text-white">
-                <h5 class="mb-0">Interfaces Configuration</h5>
+            
+            <!-- Loading Indicator -->
+            <div id="loadingIndicator" class="text-center mb-4" style="display: none;">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <p class="mt-2">Loading configuration...</p>
             </div>
-            <div class="card-body">
-                <div class="table-responsive">
-                    <table class="table table-striped table-hover">
-                        <thead class="thead-light">
-                            <tr>
-                                <th>Interface Name</th>
-                                <th>Configuration</th>
-                            </tr>
-                        </thead>
-                        <tbody id="interfaceDataBody">
-                            <!-- Interface data will be inserted here -->
-                        </tbody>
-                    </table>
+            
+            <!-- Error Display -->
+            <div id="errorAlert" class="alert alert-danger" style="display: none;"></div>
+            
+            <!-- Configuration Display -->
+            <div id="configDisplay" style="display: none;">
+                <!-- VLAN Configuration Card -->
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h5 class="mb-0"><i class="fas fa-network-wired me-2"></i>VLAN Configuration</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-striped table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>VLAN ID</th>
+                                        <th>Nome</th>
+                                        <th>Interfacce</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="vlanDataBody">
+                                    <!-- VLAN data will be inserted here -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Interfaces Configuration Card -->
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="mb-0"><i class="fas fa-ethernet me-2"></i>Interfaces Configuration</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-striped table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Interface Name</th>
+                                        <th>Configuration</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="interfaceDataBody">
+                                    <!-- Interface data will be inserted here -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
             </div>
+            
+            <!-- Last Updated Info -->
+            <div id="lastUpdated" class="text-muted mt-3 small"></div>
         </div>
     </div>
-    
-    <!-- Last Updated Info -->
-    <div id="lastUpdated" class="text-muted mt-3 small"></div>
 </div>
 {% endblock %}
 

@@ -1,72 +1,11 @@
-{% extends "index.html" %}
+{% extends "index2.html" %}
 {% load static %}
 
 {% block extra_head %}
 <link href="{% static 'devices/interfaces.css' %}" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<style>
-    /* Styles spécifiques à la page VLAN */
-    .vlan-container {
-        max-width: 1200px;
-        margin: 0 auto;
-        padding: 20px;
-    }
-    .vlan-table {
-        width: 100%;
-    }
-    .vlan-table th {
-        white-space: nowrap;
-        background-color: #f8f9fa;
-    }
-    .vlan-table td, .vlan-table th {
-        padding: 12px;
-        vertical-align: middle;
-    }
-    .deleted-row {
-        display: none;
-    }
-    .text-muted {
-        opacity: 0.7;
-    }
-    .required-field::after {
-        content: " *";
-        color: #dc3545;
-    }
-    .invalid-feedback {
-        display: block;
-        color: #dc3545;
-        font-size: 0.875em;
-    }
-    .table-warning {
-        background-color: rgba(255, 193, 7, 0.1);
-    }
-    #csvPreviewModal .invalid-row {
-        background-color: rgba(220, 53, 69, 0.1);
-    }
-    .no-vlans-card {
-        text-align: center;
-        padding: 40px;
-        border: 2px dashed #dee2e6;
-        border-radius: 10px;
-        background-color: #f8f9fa;
-    }
-    .no-vlans-icon {
-        font-size: 3rem;
-        color: #6c757d;
-        margin-bottom: 20px;
-    }
-    /* Add these new styles for the edit modal */
-    .edit-vlan-modal .modal-dialog {
-        max-width: 500px;
-    }
-    .edit-vlan-modal .form-control.is-invalid {
-        border-color: #dc3545;
-    }
-    .edit-vlan-modal .invalid-feedback {
-        display: block;
-    }
-</style>
+
 {% endblock %}
 
 {% block content %}
@@ -74,7 +13,7 @@
     <!-- Sélection du périphérique -->
     <div class="card mb-4">
         <div class="card-header bg-light">
-            <h5 class="mb-0"><i class="fas fa-server me-2"></i>Selezionare apparato</h5>
+            <h5 class="mb-0 text-white"><i class="fas fa-server me-2"></i>Selezionare apparato</h5>
         </div>
         <div class="card-body">
             <form method="get" id="deviceSelectForm" class="row g-3 align-items-center">
@@ -114,7 +53,7 @@
     <!-- Gestion des VLANs -->
     <div class="card">
         <div class="card-header bg-light d-flex justify-content-between align-items-center">
-            <h5 class="mb-0"><i class="fas fa-network-wired me-2"></i> Configurazione  VLAN</h5>
+            <h5 class="mb-0 text-white"><i class="fas fa-network-wired me-2"></i> Configurazione  VLAN</h5>
             <div>
                 <a href="{% url 'create-vlan' selected_device.id %}" class="btn btn-primary me-2" id="addVlanBtn">
                     <i class="fas fa-plus me-2"></i>Aggiungi VLAN
@@ -265,9 +204,24 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Toast helper function
     function showToast(message, type = 'info') {
+        const toastEl = document.getElementById('statusToast');
+        const toastBody = toastEl.querySelector('.toast-body');
+        const toastInstance = new bootstrap.Toast(toastEl);
+        
+        // Set background based on type but keep text white
         toastEl.className = 'toast';
-        toastEl.classList.add(`bg-${type}`);
+        if (type === 'success') {
+            toastEl.style.background = 'linear-gradient(135deg, #28a745, #20c997)';
+        } else if (type === 'danger') {
+            toastEl.style.background = 'linear-gradient(135deg, #dc3545, #e83e8c)';
+        } else if (type === 'warning') {
+            toastEl.style.background = 'linear-gradient(135deg, #ffc107, #fd7e14)';
+        } else {
+            toastEl.style.background = 'var(--primary-gradient)';
+        }
+        
         toastBody.textContent = message;
+        toastBody.style.color = 'white'; // Force white text
         toastInstance.show();
     }
 

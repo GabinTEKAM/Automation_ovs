@@ -1,4 +1,4 @@
-{% extends "index.html" %}
+{% extends "index2.html" %}
 {% load static %}
 {% block extra_head %}
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -47,6 +47,21 @@
         .toast-body.danger {
             color: #dc3545;
         }
+        .interface-manager-container {
+            padding: 1rem;
+        }
+
+        .status-cell, .action-cell {
+            text-align: center;
+        }
+
+        .applyConfigBtn {
+            transition: all 0.3s ease;
+        }
+
+        .applyConfigBtn:hover:not(:disabled) {
+            transform: scale(1.05);
+        }
     </style>
 {% endblock %}
 
@@ -61,17 +76,6 @@
             </button>
         </div>
         <div class="card-body position-relative">
-            <!-- {# Global loading overlay commented out: replaced by per-cell loading spinners #}
-            {#
-            <div id="loadingOverlay" class="loading-overlay d-none">
-                <div class="text-center">
-                    <div class="spinner-border text-primary" role="status">
-                        <span class="visually-hidden">Loading...</span>
-                    </div>
-                    <p class="mt-2">Caricamento in corso...</p>
-                </div>
-            </div>
-            #} -->
             
             <div class="table-responsive">
                 <table class="table table-hover" id="interfaceTable">
@@ -355,14 +359,25 @@
             
             // Toast notification function
             function showToast(message, type = 'info') {
-                const toast = new bootstrap.Toast(document.getElementById('statusToast'));
-                const toastBody = document.querySelector('#statusToast .toast-body');
+                const toastEl = document.getElementById('statusToast');
+                const toastBody = toastEl.querySelector('.toast-body');
+                const toastInstance = new bootstrap.Toast(toastEl);
                 
-                // Set message and style
+                // Set background based on type but keep text white
+                toastEl.className = 'toast';
+                if (type === 'success') {
+                    toastEl.style.background = 'linear-gradient(135deg, #28a745, #20c997)';
+                } else if (type === 'danger') {
+                    toastEl.style.background = 'linear-gradient(135deg, #dc3545, #e83e8c)';
+                } else if (type === 'warning') {
+                    toastEl.style.background = 'linear-gradient(135deg, #ffc107, #fd7e14)';
+                } else {
+                    toastEl.style.background = 'var(--primary-gradient)';
+                }
+                
                 toastBody.textContent = message;
-                toastBody.className = `toast-body ${type === 'success' ? 'success' : type === 'danger' ? 'danger' : ''}`;
-                
-                toast.show();
+                toastBody.style.color = 'white'; // Force white text
+                toastInstance.show();
             }
         });
     </script>

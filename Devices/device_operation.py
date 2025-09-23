@@ -69,7 +69,7 @@ class DeviceRegistrationView(View):
                     process_ssh_devices(request)
                 if openflow_devices:
                     process_openflow_devices(request)
-                return redirect('index')
+                return redirect('device-inventory')
             return render(request, self.template_name, {'formset': formset})
     
         return HttpResponseBadRequest("Invalid request")

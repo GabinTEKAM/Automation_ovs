@@ -1,7 +1,5 @@
 {% extends "index2.html" %}
 
- 
-
 {% block content %}
     
     <div class="card shadow-sm">
@@ -32,20 +30,26 @@
                     <tbody>
                         {% for user in users %}
                         <tr>
-                            <td>{{ user.username }} {{ user.id }}</td>
+                            <td>{{ user.username }} </td>
                             <td>{{ user.first_name }}</td>
                             <td>{{ user.last_name }}</td>
                             <td>{{ user.email }}</td>
                             <td>{{ user.date_joined|date:"M d, Y" }}</td>
                             <td class="text-center">
                                 <div class="btn-group" role="group">
-                                    <!-- Edit Button triggers modal -->
-                                    <button type="button" class="btn btn-sm btn-primary" onclick="showEditModal({{ user.id }}, '{{ user.first_name }}', '{{ user.last_name }}', '{{ user.email }}')">
-                                        <i class="fas fa-edit"></i> Modifica
-                                    </button>
-                                </div>
+                                    <!-- Edit User Modal -->
+                                    <a href="#" class="btn btn-primary me-2"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#editProfileModal"
+                                        data-user-id="{{ user.id }}"
+                                        data-first-name="{{ user.first_name }}"
+                                        data-last-name="{{ user.last_name }}"
+                                        data-email="{{ user.email }}"
+                                        onclick="openEditModal(this)">
+                                         <i class="fas fa-edit me-1"></i> Modifica
+                                    </a>
 
-                                    <!-- Delete Button triggers modal -->
+                                    <!-- Delete Button -->
                                     <button type="button" class="btn btn-danger btn-sm delete-btn" onclick="showDeleteModal({{ user.id }}, '{{ user.username }}')">
                                         <i class="fas fa-trash"></i> Elimina
                                     </button>
@@ -63,86 +67,127 @@
                 </table>
             </div>
         </div>
-        </div>
+    </div>
 
-        <!-- Delete User Modal -->
-        <div class="modal fade" id="deleteUserModal" tabindex="-1" aria-labelledby="deleteUserModalLabel" aria-hidden="true">
-            <div class="modal-dialog">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <h5 class="modal-title" id="deleteUserModalLabel">Conferma eliminazione utente</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                    </div>
-                    <div class="modal-body">
-                        Sei sicuro di voler eliminare l'utente <span id="delete-username" class="fw-bold"></span>?
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annulla</button>
-                        <form id="deleteUserForm" method="post" action="">
-                            {% csrf_token %}
-                            <button type="submit" class="btn btn-danger">Elimina</button>
-                        </form>
-                    </div>
+    <!-- Delete User Modal -->
+    <div class="modal fade" id="deleteUserModal" tabindex="-1" aria-labelledby="deleteUserModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="deleteUserModalLabel">Conferma eliminazione utente</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
-            </div>
-        </div>
-
-        <!-- Edit User Modal -->
-        <div class="modal fade" id="editUserModal" tabindex="-1" aria-labelledby="editUserModalLabel" aria-hidden="true">
-            <div class="modal-dialog">
-                <div class="modal-content">
-                    <form id="editUserForm" method="post" action="">
+                <div class="modal-body">
+                    Sei sicuro di voler eliminare l'utente <span id="delete-username" class="fw-bold"></span>?
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annulla</button>
+                    <form id="deleteUserForm" method="post" action="">
                         {% csrf_token %}
-                        <div class="modal-header">
-                            <h5 class="modal-title" id="editUserModalLabel">Modifica Utente</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                        </div>
-                        <div class="modal-body">
-                            <input type="hidden" id="edit-user-id" name="user_id">
-                            <div class="mb-3">
-                                <label for="edit-first-name" class="form-label">Nome</label>
-                                <input type="text" class="form-control" id="edit-first-name" name="first_name" required>
-                            </div>
-                            <div class="mb-3">
-                                <label for="edit-last-name" class="form-label">Cognome</label>
-                                <input type="text" class="form-control" id="edit-last-name" name="last_name" required>
-                            </div>
-                            <div class="mb-3">
-                                <label for="edit-email" class="form-label">Email</label>
-                                <input type="email" class="form-control" id="edit-email" name="email" required>
-                            </div>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annulla</button>
-                            <button type="submit" class="btn btn-primary">Salva modifiche</button>
-                        </div>
+                        <button type="submit" class="btn btn-danger">Elimina</button>
                     </form>
                 </div>
             </div>
         </div>
+    </div>
 
-        <script>
-            function showDeleteModal(userId, username) {
-                // Set username in modal
-                document.getElementById('delete-username').textContent = username;
-                // Set form action
-                var form = document.getElementById('deleteUserForm');
-                form.action = '/users/delete/' + userId + '/';
-                // Show modal (Bootstrap 5)
-                var modal = new bootstrap.Modal(document.getElementById('deleteUserModal'));
-                modal.show();
-            }
+    <!-- Edit Profile Modal -->
+    <div class="modal fade" id="editProfileModal" tabindex="-1" aria-labelledby="editProfileModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form method="post" id="editProfileForm" action="">
+                    {% csrf_token %}
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="editProfileModalLabel">Modifica Dati Utente</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label for="edit_first_name" class="form-label">Nome</label>
+                            <input type="text" class="form-control" id="edit_first_name" name="first_name" value="">
+                        </div>
+                        <div class="mb-3">
+                            <label for="edit_last_name" class="form-label">Cognome</label>
+                            <input type="text" class="form-control" id="edit_last_name" name="last_name" value="">
+                        </div>
+                        <div class="mb-3">
+                            <label for="edit_email" class="form-label">Email</label>
+                            <input type="email" class="form-control" id="edit_email" name="email" value="">
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annulla</button>
+                        <button type="button" class="btn btn-primary" id="submitProfileBtn">Salva</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
 
-            function showEditModal(userId, firstName, lastName, email) {
-                document.getElementById('edit-user-id').value = userId;
-                document.getElementById('edit-first-name').value = firstName;
-                document.getElementById('edit-last-name').value = lastName;
-                document.getElementById('edit-email').value = email;
-                var form = document.getElementById('editUserForm');
-                form.action = '/users/edit/' + userId + '/';
-                var modal = new bootstrap.Modal(document.getElementById('editUserModal'));
-                modal.show();
-            }
-        </script>
-
+    <!-- Confirm Update Modal -->
+    <div class="modal fade" id="confirmUpdateModal" tabindex="-1" aria-labelledby="confirmUpdateModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-sm">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="confirmUpdateModalLabel">Conferma Modifica</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
+                </div>
+                <div class="modal-body">
+                    Sei sicuro di voler aggiornare il profilo?
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">No</button>
+                    <button type="button" class="btn btn-primary" id="confirmUpdateBtn">Sì</button>
+                </div>
+            </div>
+        </div>
+    </div>
 {% endblock content %}
+
+{% block extra_js %}
+<script>
+    // Funzione globale per aprire il modal di modifica
+    function openEditModal(element) {
+        // Get user data from data attributes
+        var userId = element.getAttribute('data-user-id');
+        var firstName = element.getAttribute('data-first-name');
+        var lastName = element.getAttribute('data-last-name');
+        var email = element.getAttribute('data-email');
+
+        // Set values in modal fields
+        document.getElementById('edit_first_name').value = firstName || '';
+        document.getElementById('edit_last_name').value = lastName || '';
+        document.getElementById('edit_email').value = email || '';
+
+        // Set form action using Django URL pattern
+        document.getElementById('editProfileForm').action = "{% url 'edit_user' 0 %}".replace('0', userId);
+    }
+
+    // Funzione globale per mostrare il modal di eliminazione
+    function showDeleteModal(userId, username) {
+        // Set username in modal
+        document.getElementById('delete-username').textContent = username;
+        // Set form action using Django URL pattern
+        var form = document.getElementById('deleteUserForm');
+        form.action = "{% url 'delete_user' 0 %}".replace('0', userId);
+        // Show modal (Bootstrap 5)
+        var modal = new bootstrap.Modal(document.getElementById('deleteUserModal'));
+        modal.show();
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        var submitBtn = document.getElementById('submitProfileBtn');
+        var confirmBtn = document.getElementById('confirmUpdateBtn');
+        var confirmModal = new bootstrap.Modal(document.getElementById('confirmUpdateModal'));
+        var form = document.querySelector('#editProfileModal form');
+
+        submitBtn.addEventListener('click', function() {
+            confirmModal.show();
+        });
+
+        confirmBtn.addEventListener('click', function() {
+            form.submit();
+        });
+    });
+</script> 
+{% endblock %}

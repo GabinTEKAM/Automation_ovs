@@ -64,7 +64,7 @@
                                 <div class="modal fade" id="editProfileModal" tabindex="-1" aria-labelledby="editProfileModalLabel" aria-hidden="true">
                                   <div class="modal-dialog">
                                     <div class="modal-content">
-                                      <form method="post" action="">
+                                      <form method="post" action="{% url 'update_profile' %}">
                                         {% csrf_token %}
                                         <div class="modal-header">
                                           <h5 class="modal-title" id="editProfileModalLabel">Modifica Profilo</h5>

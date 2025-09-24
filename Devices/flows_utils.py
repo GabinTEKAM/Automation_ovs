@@ -370,3 +370,26 @@ def openflow_isolation(target_ip:str,  interface_name:str,  vlan_id:int)-> bool:
     except Exception as e:
         print(f"Unexpected error in openflow_isolation: {str(e)}")
         return False
+
+def flow_from_file(node_id, table_id, flow_id, flow_body):
+    """Construct the correct ODL RESTCONF URL for a specific flow"""
+    url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/{table_id}/flow/{flow_id}"
+    try: 
+        return send_odl_request("put", url, data=flow_body)
+    except requests.exceptions.RequestException:
+        raise
+
+def delete_flow(node_id, table_id, flow_id):
+    """Delete a specific flow from a node"""
+    flow_url = f"{ODL_BASE_URL}/config/opendaylight-inventory:nodes/node/{node_id}/flow-node-inventory:table/{table_id}/flow/{flow_id}"
+    try:
+        send_odl_request("delete", flow_url)
+        print(f"Successfully deleted flow {flow_id} from node {node_id}")
+        return True
+    except requests.exceptions.HTTPError as e:
+        if e.response.status_code == 404:
+            print(f"Flow {flow_id} not found on node {node_id}, nothing to delete.")
+            return True
+        else:
+            print(f"❌ Error deleting flow {flow_id} on node '{node_id}': {e}")
+            return False

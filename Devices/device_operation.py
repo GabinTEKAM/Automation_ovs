@@ -205,6 +205,7 @@ class DeviceStatusBatchView(View):
                 "id": device.id,
                 "device_name": device.device_name,
                 "status": status,
+                "protocol": device.protocol,
             })
         print(f"Device status response: {response_data}")
         return JsonResponse(response_data, safe=False)

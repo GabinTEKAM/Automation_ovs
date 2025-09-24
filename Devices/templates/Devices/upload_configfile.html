@@ -152,8 +152,10 @@
         const UploadConfigForm = document.getElementById('UploadConfigForm');
         const statusUrlTemplate = deviceSelect.dataset.statusUrlTemplate; 
         const configUrlTemplate = deviceSelect.dataset.configUrlTemplate;
-        function showLoadingOverlay() {
-            loadingOverlay.classList.add('active');
+        function showLoadingOverlay(title = "Verifica raggiungibilità del dispositivo...", message = "Attendere mentre la connessione viene verificata...") {
+            loadingOverlay.classList.add('active'); 
+            loadingOverlay.querySelector('h3').textContent = title;
+            loadingOverlay.querySelector('p').textContent = message;
         }
 
         function hideLoadingOverlay() {
@@ -169,10 +171,28 @@
             deviceDownCard.style.display = 'none';
             deviceConfigContent.style.display = 'block';
         }
+        
 
-        function showToast(message) {
+        function showToast(message, type = 'info') {
+            const toastEl = document.getElementById('statusToast');
+            const toastBody = toastEl.querySelector('.toast-body');
+            const toastInstance = new bootstrap.Toast(toastEl);
+            
+            // Set background based on type but keep text white
+            toastEl.className = 'toast';
+            if (type === 'success') {
+                toastEl.style.background = 'linear-gradient(135deg, #28a745, #20c997)';
+            } else if (type === 'danger') {
+                toastEl.style.background = 'linear-gradient(135deg, #dc3545, #e83e8c)';
+            } else if (type === 'warning') {
+                toastEl.style.background = 'linear-gradient(135deg, #ffc107, #fd7e14)';
+            } else {
+                toastEl.style.background = 'var(--primary-gradient)';
+            }
+            
             toastBody.textContent = message;
-            statusToast.show();
+            toastBody.style.color = 'white'; // Force white text
+            toastInstance.show();
         }
 
         async function checkDeviceStatus(deviceId) {
@@ -191,7 +211,7 @@
                 return data[0].status === 'up';
             } catch (error) {
                 console.error('Error fetching device status:', error);
-                showToast('Errore durante la verifica dello stato del dispositivo.');
+                showToast('Errore durante la verifica dello stato del dispositivo.', 'danger');
                 return false;
             } finally {
                 hideLoadingOverlay();
@@ -244,7 +264,8 @@
             else {
                 event.preventDefault();
                 const formData = new FormData(UploadConfigForm);
-                showLoadingOverlay();
+                showLoadingOverlay(title = "Caricamento file di configurazione...", message = "Attendere mentre il file viene caricato...");
+                 console.log("Uploading to URL:", UploadConfigForm.action);
                 fetch(UploadConfigForm.action, {
                     method: 'POST',
                     body: formData,
@@ -252,18 +273,29 @@
                         'X-Requested-With': 'XMLHttpRequest'
                     }
                 })
-                .then(response => {
-                    hideLoadingOverlay();
-                    if (response.ok) {
-                        showToast('Configurazione caricata con successo.');
-                        // Optionally reload or redirect
+                .then(response => response.json())
+                .then(data =>  {
+                    hideLoadingOverlay( );
+                    if (data.success) {
+                        
+                        console.log("Response data:", data);
+                        console.log("Has failed:", data.has_failed);
+                        console.log("Message:", data.message);
+                        if (data.has_failed) {
+                            showToast(data.message, 'warning');
+                        } else {
+                            showToast(data.message, 'success');
+                        }
+                        // reset form
+                        UploadConfigForm.reset();
+
                     } else {
-                        showToast('Errore durante il caricamento della configurazione.');
+                        showToast('Errore durante il caricamento della configurazione.', 'danger');
                     }
                 })
                 .catch(error => {
                     hideLoadingOverlay();
-                    showToast('Errore di rete durante il caricamento.');
+                    showToast('Errore di rete durante il caricamento.', 'danger');
                 });
                 
 

@@ -221,14 +221,7 @@ def add_default_flow(node_id:str) -> bool:
                                 {
                                     "order": 0,
                                     "output-action": {
-                                        "output-node-connector": "ALL"  # Flood to all ports
-                                    }
-                                },
-                                {
-                                    "order": 1, 
-                                    "output-action": {
-                                        "output-node-connector": "CONTROLLER",
-                                        "max-length": 65535
+                                        "output-node-connector": "CONTROLLER"  # Flood to all ports
                                     }
                                 }
                             ]
@@ -268,39 +261,108 @@ def delete_default_table_flow(node_id:str) -> bool:
             print(f"❌ Error deleting default flow on node '{node_id}': {e}")
             return False 
 
+# def add_vlan_flow(node_id:str, vlan_id:int, interface_name:str) -> bool:
+#     """
+#     Add a flow to assign a VLAN to a specific port.
+
+#     The flow body matches packets entering the specified port, sets the VLAN ID, 
+#     and then forwards the packet to table 1 for further processing.
+#     The instructions include:
+#       - Setting the VLAN ID on the packet using 'set-field'.
+#       - Jumping to table 1 using 'go-to-table'.
+
+#     Args:
+#         node_id: The ID of the node (switch) to add the flow to.
+#         vlan_id: The VLAN ID to assign to packets from the interface.
+#         interface_name: The name of the interface/port to match.
+
+#     Returns:
+#         True if the flow was successfully added, False otherwise.
+#     """
+#     port_number = get_port_number_by_name(node_id, interface_name)
+#     if not port_number:
+#         print(f"Port {interface_name} not found on node {node_id}")
+#         return False
+    
+#     flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/0/flow/vlan_on_interface_{interface_name}"
+#     # Define the flow body with the VLAN configuration
+#     flow_body = {
+#         "flow": {
+#             "id": f"vlan_on_interface_{interface_name}",
+#             "table_id": 0,
+#             "priority": 1000,
+#             "flow-name": f"vlan_on_interface_{interface_name}",
+#             "match": {
+#                 "in-port": port_number
+#             },
+#             "instructions": {
+#                 "instruction": [
+#                     {
+#                         "order": 0,
+#                         "apply-actions": {
+#                             "action": [
+#                                 {
+#                                     "order": 0,
+#                                     "push-vlan-action": { "ethernet-type": 33024 } # 0x8100
+#                                 },
+#                                 {
+#                                     "order": 1,
+#                                     "set-field": {
+#                                         "vlan-match": {        # This wrapper is REQUIRED by the ODL YANG model.
+#                                             "vlan-id": {
+#                                                 "vlan-id": vlan_id,
+#                                                 "vlan-id-present": True # This means "apply/Set this VLAN ID"
+#                                             }
+#                                         }
+#                                     }
+#                                 }
+#                             ]
+#                         }
+#                     },
+#                     {
+#                         "order": 1,
+#                         "go-to-table": {
+#                             "table_id": 1
+#                         }
+#                     }
+#                 ]
+#             },
+#             # "hard-timeout": 0,
+#             # "idle-timeout": 0,
+#             # "installHw": True, 
+#             "cookie": 1999 # Just a unique identifier
+#         }
+#     }
+   
+#     try:
+#         # Send the request to ODL
+#         send_odl_request("put", flow_url, data=flow_body)
+#         return True 
+#     except requests.exceptions.RequestException:
+#         return False
+
 def add_vlan_flow(node_id:str, vlan_id:int, interface_name:str) -> bool:
-    """
-    Add a flow to assign a VLAN to a specific port.
 
-    The flow body matches packets entering the specified port, sets the VLAN ID, 
-    and then forwards the packet to table 1 for further processing.
-    The instructions include:
-      - Setting the VLAN ID on the packet using 'set-field'.
-      - Jumping to table 1 using 'go-to-table'.
-
-    Args:
-        node_id: The ID of the node (switch) to add the flow to.
-        vlan_id: The VLAN ID to assign to packets from the interface.
-        interface_name: The name of the interface/port to match.
-
-    Returns:
-        True if the flow was successfully added, False otherwise.
-    """
     port_number = get_port_number_by_name(node_id, interface_name)
     if not port_number:
         print(f"Port {interface_name} not found on node {node_id}")
         return False
     
     flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/0/flow/vlan_on_interface_{interface_name}"
-    # Define the flow body with the VLAN configuration
+
     flow_body = {
         "flow": {
             "id": f"vlan_on_interface_{interface_name}",
             "table_id": 0,
             "priority": 1000,
-            "flow-name": f"vlan_on_interface_{interface_name}",
             "match": {
-                "in-port": port_number
+                "in-port": port_number,
+                "vlan-match": {  # ✅ Match only untagged packets
+                    "vlan-id": {
+                        "vlan-id": 0,
+                        "vlan-id-present": False
+                    }
+                }
             },
             "instructions": {
                 "instruction": [
@@ -310,17 +372,14 @@ def add_vlan_flow(node_id:str, vlan_id:int, interface_name:str) -> bool:
                             "action": [
                                 {
                                     "order": 0,
-                                    "push-vlan-action": { "ethernet-type": 33024 } # 0x8100
+                                    "push-vlan-action": { 
+                                        "ethernet-type": 33024  # 0x8100
+                                    }
                                 },
                                 {
                                     "order": 1,
-                                    "set-field": {
-                                        "vlan-match": {        # This wrapper is REQUIRED by the ODL YANG model.
-                                            "vlan-id": {
-                                                "vlan-id": vlan_id,
-                                                "vlan-id-present": True # This means "apply/Set this VLAN ID"
-                                            }
-                                        }
+                                    "set-field": {  # ✅ CORRECT SYNTAX
+                                        "vlan-id": vlan_id
                                     }
                                 }
                             ]
@@ -334,20 +393,15 @@ def add_vlan_flow(node_id:str, vlan_id:int, interface_name:str) -> bool:
                     }
                 ]
             },
-            # "hard-timeout": 0,
-            # "idle-timeout": 0,
-            # "installHw": True, 
-            "cookie": 1999 # Just a unique identifier
+            "cookie": 1999
         }
     }
-   
+
     try:
-        # Send the request to ODL
         send_odl_request("put", flow_url, data=flow_body)
-        return True 
+        return True
     except requests.exceptions.RequestException:
         return False
-
 
 def openflow_isolation(target_ip:str,  interface_name:str,  vlan_id:int)-> bool: 
     """
@@ -400,3 +454,46 @@ def delete_flow(node_id, table_id, flow_id):
             print(f"❌ Error deleting flow {flow_id} on node '{node_id}': {e}")
             return False
 
+def add_forwarding_vlan_flow(node_id: str) -> bool:
+    """Forward all VLAN traffic EXCEPT specific isolation VLAN"""
+    flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/1/flow/forwarding_vlan"
+    
+    flow_body = {
+        "flow": {
+            "id": f"forwarding_vlan",
+            "table_id": 1,
+            "priority": 1000,
+            "match": {
+                "vlan-match": {
+                    "vlan-id": {
+                        "vlan-id-present": True  # Any VLAN tagged packet
+                    }
+                }
+            },
+            "instructions": {
+                "instruction": [
+                    {
+                        "order": 0,
+                        "apply-actions": {
+                            "action": [
+                                {
+                                    "order": 0,
+                                    "output-action": {
+                                        "output-node-connector": "NORMAL"
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                ]
+            },
+            "cookie": 2000
+        }
+    }
+    
+    try:
+        send_odl_request("PUT", flow_url, data=flow_body)
+        return True
+    except requests.exceptions.RequestException as e:
+        print(f"Error adding forwarding flow: {e}")
+        return False

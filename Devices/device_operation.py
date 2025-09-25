@@ -215,7 +215,7 @@ class DeviceDeleteView(DeleteView):
                         for interface in Interfacce.objects.filter(device=device):
                             flow_id = f"vlan-on-interface-{interface.interface_name}"
                             delete_flow(node_id, 0, flow_id)
-                        for other_flow in ["default_flow", f"vlan_isolation_{node_id}"]:
+                        for other_flow in ["default_flow", f"vlan_isolation_{node_id}", f"forwarding_vlan_{node_id}"]:
                             delete_flow(node_id, 1, other_flow)
                     except Exception as e:
                         print(f"Error reading config file: {str(e)}")

@@ -103,7 +103,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 else interfaceIsolatedCard.style.display = "none";
 
             } else {
-                showToast(data.message || 'Failed to load device data', 'danger');
+                showToast(data.message || 'Caricamento Dati Apparato Fallito', 'danger');
             }
         } catch (error) {
             showToast(`Network error: ${error.message}`, 'danger');
@@ -130,11 +130,11 @@ document.addEventListener('DOMContentLoaded', function() {
             const result = await response.json();
             
             if (result.status === 'success') {
-                showToast('Interface discovery initiated successfully!', 'success');
+                showToast('Interfacce rilevate con successo!', 'success');
                 // Reload interfaces after a short delay to allow discovery to complete
                 setTimeout(loadDeviceInterfaces, 2000);
             } else {
-                showToast(`Discovery failed: ${result.message}`, 'danger');
+                showToast(`Rilevamento delle interfacce fallito: ${result.message}`, 'danger');
             }
         } catch (error) {
             showToast(`Network error: ${error.message}`, 'danger');
@@ -250,13 +250,13 @@ document.addEventListener('DOMContentLoaded', function() {
         event.preventDefault();
         
         if (!state.currentDevice) {
-            showToast('Please select a device first', 'warning');
+            showToast('Seleziona prima un apparato', 'warning');
             return;
         }
 
         const csvFile = document.getElementById('csvFile').files[0];
         if (!csvFile) {
-            showToast('Please select a CSV file', 'warning');
+            showToast('Seleziona un file CSV', 'warning');
             return;
         }
 
@@ -279,10 +279,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 state.csvData = data.results;
                 showCsvPreview();
             } else {
-                showToast(data.message || 'Error processing CSV', 'danger');
+                showToast(data.message || "Errore durante l'elaborazione del CSV", 'danger');
             }
         } catch (error) {
-            showToast(`CSV import failed: ${error.message}`, 'danger');
+            showToast(`Importazione CSV fallita: ${error.message}`, 'danger');
         } finally {
             hideLoadingOverlay();
         }
@@ -350,7 +350,7 @@ document.addEventListener('DOMContentLoaded', function() {
         );
         
         if (validEntries.length === 0) {
-            showToast('No valid entries to apply', 'warning');
+            showToast('Nessuna voce valida da applicare', 'warning');
             return;
         }
 
@@ -374,7 +374,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
 
-        showToast(`Applied ${validEntries.length} configurations`, 'success');
+        showToast(`Applicate ${validEntries.length} configurazioni`, 'success');
         bootstrap.Modal.getInstance('#csvPreviewModal').hide();
     }
 
@@ -455,7 +455,7 @@ document.addEventListener('DOMContentLoaded', function() {
     };
 
     if (config.interfaces.length === 0) {
-        showToast('No valid configurations to apply', 'warning');
+        showToast('Nessuna configurazione valida da applicare', 'warning');
         return;
     }
 
@@ -472,13 +472,13 @@ document.addEventListener('DOMContentLoaded', function() {
 
         const result = await response.json();
         if (result.status === 'success') {
-            showToast('Configuration applied successfully!', 'success');
+            showToast('Configurazione applicata con successo!', 'success');
             loadDeviceInterfaces();
         } else {
-            showToast(`Configuration failed: ${result.message}`, 'danger');
+            showToast(`Configurazione fallita: ${result.message}`, 'danger');
         }
     } catch (error) {
-        showToast(`Network error: ${error.message}`, 'danger');
+        showToast(`Errore di rete: ${error.message}`, 'danger');
     } finally {
         hideLoadingOverlay();
     }
@@ -597,7 +597,7 @@ document.addEventListener('DOMContentLoaded', function() {
             return await response.json();
         } catch (error) {
             console.error("Error fetching device status:", error);
-            showToast("Failed to fetch device status", "danger");
+            showToast("Impossibile recuperare lo stato dell'apparato", "danger");
             return null;
         }
     }

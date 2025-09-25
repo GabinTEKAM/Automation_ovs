@@ -79,7 +79,7 @@ class VlanCreateView(View):
                     netdev.create_vlan([{'vlan_id': vlan.vlan_number, 'vlan_name': vlan.vlan_description} 
                                         for vlan in vlan_objects])
                     push_vlan_to_device(vlan_objects, selected_device)
-                return redirect('device-inventory')
+                return redirect(reverse('vlan-list') + f'?device={selected_device.id}')
                 
             except Exception as e:
                 print(f"Error creating VLANs: {str(e)}")

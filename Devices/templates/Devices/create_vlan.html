@@ -372,7 +372,7 @@
                         const visibleRows = getVisibleRows();
                         if (visibleRows.length === 0) {
                             addBtn.click();
-                            showToast('Cannot delete the last VLAN entry', 'warning');
+                            showToast("Non è possibile eliminare l'ultima voce VLAN", 'warning');
                         }
 
                         if (visibleRows.length <= 1) {
@@ -413,14 +413,14 @@
                 e.preventDefault();
                 const file = document.getElementById('csvFile').files[0];
                 if (!file) {
-                    showToast('Please select a CSV file', 'warning');
+                    showToast("Seleziona un file CSV", "warning");
                     return;
                 }
                 try {
                     const text = await file.text();
                     const lines = text.split(/\r?\n/).filter(line => line.trim());
                     if (lines.length < 2) {
-                        showToast('CSV file is empty or invalid', 'warning');
+                        showToast("Il file CSV è vuoto o non valido", "warning");
                         return;
                     }
                     const devices = [];
@@ -428,7 +428,7 @@
                     const vlanNumberIndex = header.findIndex(h => h.includes('number'));
                     const descIndex = header.findIndex(h => h.includes('description'));
                     if (vlanNumberIndex === -1 || descIndex === -1) {
-                        showToast('Invalid CSV format. Expected columns: vlan_number,description', 'danger');
+                        showToast("Formato CSV non valido. Colonne attese: vlan_number,description", "danger");
                         return;
                     }
                     for (let i = 1; i < lines.length; i++) {
@@ -442,7 +442,7 @@
                     }
                     showCsvPreview(devices);
                 } catch (error) {
-                    showToast('Error processing CSV file', 'danger');
+                    showToast("Errore durante l'elaborazione del file CSV", 'danger');
                     console.error(error);
                 }
             });
@@ -476,7 +476,7 @@
                     const response = await fetch("{% url 'device-status' 0 %}".replace("0", deviceId));
                     return await response.json();
                 } catch (error) {
-                    showToast("Failed to fetch device status", "danger");
+                    showToast("Impossibile recuperare lo stato dell'apparato", "danger");
                     return null;
                 }
             }
@@ -518,7 +518,7 @@
                     } else {
                         document.getElementById('deviceConfigContent').style.display = 'none';
                         document.querySelector('.device-down-card').style.display = 'block';
-                        showToast("Selected device is down", "warning");
+                        showToast("Il dispositivo selezionato è inattivo", "warning");
                         // Redirect to the correct URL with device ID
                         window.location.href = newAction;
                     }

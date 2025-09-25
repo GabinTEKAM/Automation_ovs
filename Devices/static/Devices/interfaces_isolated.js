@@ -22,11 +22,11 @@ document.addEventListener('DOMContentLoaded', () => {
         return response.json();
       })
       .then(() => {
-        showToast('Configuration applied successfully!', 'success');
+        showToast('Configurazione applicata con successo!', 'success');
         location.reload(); // Reload the page to reflect changes
       })
       .catch(error => {
-        showToast(`Configuration failed: ${error.message}`, 'danger');
+        showToast(`Configurazione fallita: ${error.message}`, 'danger');
           });
     });
   });

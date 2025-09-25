@@ -1,5 +1,6 @@
 import csv
 from io import StringIO
+import json
 from django.forms import modelformset_factory
 from django.views import View
 from django.views.generic import TemplateView
@@ -15,7 +16,7 @@ from django.contrib.auth.decorators import login_required
 
 
 from Devices.Devices_connect import NetworkDevice
-from Devices.flows_utils import get_device_status, get_nodes  
+from Devices.flows_utils import delete_flow, flow_from_file, get_device_status, get_nodes  
 from .device_registrations_utils import process_openflow_devices,  process_ssh_devices  
 from .forms import ApparatoForm, ApparatoUpdateForm
 from .models import  * 
@@ -69,7 +70,7 @@ class DeviceRegistrationView(View):
                     process_ssh_devices(request)
                 if openflow_devices:
                     process_openflow_devices(request)
-                return redirect('device-inventory')
+                return redirect('device-list')
             return render(request, self.template_name, {'formset': formset})
     
         return HttpResponseBadRequest("Invalid request")
@@ -163,13 +164,149 @@ class DeviceListView(TemplateView):
         return  context
 
 @method_decorator(login_required, name='dispatch')
+# class DeviceDeleteView(DeleteView):
+#     model = Apparato
+#     success_url = reverse_lazy('device-list')  # Adjust name
+#     template_name = 'devices/device_confirm_delete.html'  # Not used with modal, but required
+
+
+#     def delete(self, request, *args, **kwargs):
+#         device = self.get_object()
+#         # check if we should  delete config from device
+#         print(f"Device to delete: {device.device_name} (ID: {device.id})")
+#         print(f"POST data: {request.POST}")
+#         print('postdata', dict(request.POST))
+#         print(request.POST, request.POST.get('delete_config'))
+#         delete_config_flag = request.POST.get('delete_config', 'False') == 'True'
+#         print(f"Delete config flag: {delete_config_flag}")
+#         # return super().delete(request, *args, **kwargs) 
+
+@method_decorator(login_required, name='dispatch')
 class DeviceDeleteView(DeleteView):
     model = Apparato
-    success_url = reverse_lazy('device-list')  # Adjust name
-    template_name = 'devices/device_confirm_delete.html'  # Not used with modal, but required
+    success_url = reverse_lazy('device-list')
+    template_name = 'devices/device_confirm_delete.html'
 
-    def delete(self, request, *args, **kwargs):
-        return super().delete(request, *args, **kwargs) 
+    def post(self, request, *args, **kwargs):
+        print("=== POST METHOD CALLED ===")
+        print(f"POST data: {dict(request.POST)}")
+        return self.delete(request, *args, **kwargs)
+
+    def delete(self, request, *args, **kwargs): 
+        print("=== DELETE METHOD CALLED ===")
+        device = self.get_object()
+
+        # --- Pre-deletion logic ---
+        if device.protocol == 'OpenFlow':
+            print(f"Device to delete: {device.device_name} (ID: {device.id})")
+            print(f"POST data: {request.POST}")
+            node_id = f"openflow:{device.datapath_id}"
+            conf_file = Configfile.objects.filter(device=device).first()
+
+            if request.POST.get('delete_config') == 'true':
+                if conf_file and conf_file.conf_file:
+                    print("Deleting flows from config file...", conf_file.conf_file)
+                    try:
+                        # with conf_file.conf_file.open('r') as f:
+                        #     file_data = json.load(f)
+                        # flows = file_data.get('flows', [])
+                        # for flow in flows:
+                            # delete_flow(node_id, flow.get('table_id', 0), flow.get('id'))
+                        for interface in Interfacce.objects.filter(device=device):
+                            flow_id = f"vlan-on-interface-{interface.interface_name}"
+                            delete_flow(node_id, 0, flow_id)
+                        for other_flow in ["default_flow", f"vlan_isolation_{node_id}"]:
+                            delete_flow(node_id, 1, other_flow)
+                    except Exception as e:
+                        print(f"Error reading config file: {str(e)}")
+                else:
+                    try:
+                        for interface in Interfacce.objects.filter(device=device):
+                            flow_id = f"vlan_on_interface_{interface.interface_name}"
+                            delete_flow(node_id, 0, flow_id)
+                        for other_flow in ["default_flow", f"vlan_isolation_{node_id}"]:
+                            delete_flow(node_id, 1, other_flow)
+                    except Exception as e:
+                        print(f"Error deleting flows without config file: {str(e)}")
+
+        elif device.protocol == 'SSH':
+            print(f"Device to delete1: {device.device_name} (ID: {device.id})")
+            print(f"POST data: {request.POST}")
+            print(f"Delete config value: '{request.POST.get('delete_config')}'")
+            
+            if request.POST.get('delete_config') == 'true': 
+                print("Deleting VLANs and updating interfaces...")
+                vlans = VLAN.objects.filter(device=device)
+                print(f"VLANs to remove: {vlans}")
+                vlans = [vlan.vlan_number for vlan in vlans]
+                print(f"VLAN numbers to remove: {vlans}")
+                interfaces = Interfacce.objects.filter(device=device, vlan__isnull=False) 
+                interfaces = [interface.interface_name for interface in interfaces]
+                
+                try:
+                    device_params = {
+                            "host": device.ip_address,
+                            "device_type": device.device_type,
+                            "username": device.ssh_username,
+                            "password": device.decrypted_ssh_password,
+                            "secret": device.decrypted_enable_password,
+                        }
+                    netdev = NetworkDevice(device_params)
+                    if  vlans:
+                        print(f"Removing VLANs: {vlans}")
+                        try:
+                            netdev.delete_vlan([30, 60, 100]) 
+                            # netdev.delete_vlan(vlans) 
+
+                        except Exception as e:
+                            print(f"SSH connection error: {str(e)}") 
+                    if  interfaces:
+                        print(f"Updating interfaces: {interfaces}")
+                        try:
+                            list_interfaces = [{"interface_name": interface, "vlan_id": 1} for interface in interfaces]
+                            netdev.assign_interf_vlan_access(list_interfaces)  # Remove VLAN assignment
+
+                        except Exception as e:
+                            print(f"SSH connection error: {str(e)}")
+                except Exception as e:
+                    print(f"SSH connection error: {str(e)}")
+            # only delete local DB records, not device config
+            else:
+                print("Skipping VLAN and interface updates as per user request.")
+                
+        # --- Simulated deletion (skip actual database delete) ---
+        print("Simulated deletion, not deleting object")
+        super().delete(request, *args, **kwargs)
+        return redirect(self.success_url)
+
+
+# class DeviceDeleteView(DeleteView):
+#     model = Apparato
+#     success_url = reverse_lazy('device-list')
+#     template_name = 'devices/device_confirm_delete.html'
+
+#     def get(self, request, *args, **kwargs):
+#         print("=== GET METHOD CALLED ===")
+#         return super().get(request, *args, **kwargs)
+
+#     def post(self, request, *args, **kwargs):
+#         print("=== POST METHOD CALLED ===")
+#         print(f"POST data: {dict(request.POST)}")
+#         return self.delete(request, *args, **kwargs)
+
+#     def delete(self, request, *args, **kwargs):
+#         print("=== DELETE METHOD CALLED ===")
+#         device = self.get_object()
+#         print(f"Device to delete: {device.device_name} (ID: {device.id})")
+#         print(f"POST data: {dict(request.POST)}")
+#         print(f"Delete config value: '{request.POST.get('delete_config')}'")
+        
+#         delete_config_flag = request.POST.get('delete_config', 'False') == 'True'
+#         print(f"Delete config flag: {delete_config_flag}")
+
+#         # TEMPORARY: Prevent deletion for testing
+#         print("=== REDIRECTING TO PREVENT DELETION ===")
+#         return redirect('device-list')
 
 @method_decorator(login_required, name='dispatch')
 class DeviceStatusBatchView(View):

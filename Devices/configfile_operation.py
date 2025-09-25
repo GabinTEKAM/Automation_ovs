@@ -6,9 +6,9 @@ from django.contrib import messages
 from django.utils.decorators import method_decorator
 from django.contrib.auth.decorators import login_required
 import requests
-from Devices.flows_utils import flow_from_file
+from Devices.flows_utils import delete_flow, flow_from_file
 from Devices.forms import ConfigFileUploadForm
-from Devices.models import Apparato
+from Devices.models import Apparato, Configfile
 from Devices.Devices_connect import NetworkDevice
 from django.http import JsonResponse
 
@@ -99,6 +99,7 @@ class ConfigFileUploadView(View):
                     successful_flows = []
                     failed_flows = [] 
                     for flow in flows:
+                        print("Processing flow:", flow)
                         flow_id = flow.get('id') 
                         table_id = flow.get('table_id',  0 )
 
@@ -157,4 +158,27 @@ class ConfigFileUploadView(View):
         }
         return render(request, self.template_name, context)
 
-
+# delete flow  from  file 
+def delete_flow_from_file(device):
+    file = Configfile.objects.filter(device=device).first()
+    if file:
+        file_data = file.read().decode('utf-8')
+        # Assuming the file contains JSON data with flows
+        node_id = f"openflow:{device.datapath_id}"
+        file_data = json.loads(file_data)
+        # Remove the flow from the file
+        flows = file_data.get('flows', [])
+        for flow in flows:
+            flow_id = flow.get('id')
+            if flow_id:
+                try:
+                    response = delete_flow(node_id, flow.get('table_id', 0), flow_id) 
+                    if response.status_code in [200, 204]:
+                        print(f"Flow {flow_id} deleted successfully from device {node_id}.")
+                    else:
+                        print(f"Failed to delete flow {flow_id} from device {node_id}: {response.text}")
+                except requests.RequestException as req_err:
+                    print(f"Request error while deleting flow {flow_id}: {str(req_err)}")
+        file_data['flows'] = flows
+        return JsonResponse({'success': True, 'message': 'Flusso eliminato con successo.'})
+    return JsonResponse({'success': False, 'message': 'File di configurazione non trovato.'})

@@ -124,7 +124,7 @@ def add_isolation_vlan(node_id:str, vlan_id: int = 4094) -> bool:
     if not 1 <= vlan_id <= 4094:
         return False
     
-    flow_id = f"vlan-isolation_{node_id}"
+    flow_id = f"vlan_isolation_{node_id}"
     flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/1/flow/{flow_id}"
     print(f"Flow URL for isolation VLAN: {flow_url}")
     # Define the flow body with the isolation VLAN configuration
@@ -218,13 +218,19 @@ def add_default_flow(node_id:str) -> bool:
                         "order": 0,
                         "apply-actions": {
                             "action": [
-                            {
-                                "order": 0,
-                                "output-action": {
-                                    "output-node-connector": "NORMAL", 
-                                    "max-length": 65535  # Maximum length for output to controller
+                                {
+                                    "order": 0,
+                                    "output-action": {
+                                        "output-node-connector": "ALL"  # Flood to all ports
+                                    }
+                                },
+                                {
+                                    "order": 1, 
+                                    "output-action": {
+                                        "output-node-connector": "CONTROLLER",
+                                        "max-length": 65535
+                                    }
                                 }
-                            }
                             ]
                         }
                     }
@@ -285,14 +291,14 @@ def add_vlan_flow(node_id:str, vlan_id:int, interface_name:str) -> bool:
         print(f"Port {interface_name} not found on node {node_id}")
         return False
     
-    flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/0/flow/vlan-on-interface-{interface_name}"
+    flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/0/flow/vlan_on_interface_{interface_name}"
     # Define the flow body with the VLAN configuration
     flow_body = {
         "flow": {
-            "id": f"vlan-on-interface-{interface_name}",
+            "id": f"vlan_on_interface_{interface_name}",
             "table_id": 0,
             "priority": 1000,
-            "flow-name": f"vlan-on-interface-{interface_name}",
+            "flow-name": f"vlan_on_interface_{interface_name}",
             "match": {
                 "in-port": port_number
             },
@@ -381,7 +387,7 @@ def flow_from_file(node_id, table_id, flow_id, flow_body):
 
 def delete_flow(node_id, table_id, flow_id):
     """Delete a specific flow from a node"""
-    flow_url = f"{ODL_BASE_URL}/config/opendaylight-inventory:nodes/node/{node_id}/flow-node-inventory:table/{table_id}/flow/{flow_id}"
+    flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/flow-node-inventory:table/{table_id}/flow/{flow_id}"
     try:
         send_odl_request("delete", flow_url)
         print(f"Successfully deleted flow {flow_id} from node {node_id}")
@@ -393,3 +399,4 @@ def delete_flow(node_id, table_id, flow_id):
         else:
             print(f"❌ Error deleting flow {flow_id} on node '{node_id}': {e}")
             return False
+

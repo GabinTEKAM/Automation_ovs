@@ -173,22 +173,23 @@ class NetworkDevice:
 
         :param vlan_list: List[int] - List of VLAN IDs to delete
         """
-
+        all_commands = []
         for vlan_id in vlan_list:
             context = {'vlan_id': vlan_id}
-
+            
             try:
                 commands = self.template_loader.render(
                     self.device_type,
                     'delete_vlan',
                     context
                 )
+                all_commands.extend(commands)
             except Exception as e:
                 print(f"Failed to render VLAN {vlan_id}: {str(e)}")
                 raise
-
+            
         try:
-            self._send_commands(commands)
+            self._send_commands(all_commands)
         except Exception as e:
             print(f"VLAN deletion failed: {str(e)}")
             raise 

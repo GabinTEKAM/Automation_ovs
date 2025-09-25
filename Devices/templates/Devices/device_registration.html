@@ -498,7 +498,7 @@
                         .filter(r => !r.classList.contains('deleted-row') && r.style.display !== 'none');
 
                     if (visibleRows.length <= 1) {
-                        showToast(" you can not delete the last entry.", "warning");
+                        showToast("Non è possibile eliminare l'ultima voce.", "warning");
                         return;
                     }
 
@@ -617,7 +617,7 @@
                 showLoadingOverlay();
                 document.getElementById('deviceForm').submit();
             } else {
-                showToast('Please correct the errors before submitting', 'danger');
+                showToast('Si prega di correggere gli errori prima di inviare', 'danger');
             }
         });
         
@@ -642,10 +642,10 @@
                 if (data.status === 'success') {
                     showCsvPreview(data.devices);
                 } else {
-                    showToast(data.message || 'CSV processing failed', 'danger');
+                    showToast(data.message || 'Elaborazione CSV non riuscita', 'danger');
                 }
             } catch (error) {
-                showToast('Network error during CSV import', 'danger');
+                showToast("Errore di rete durante l'importazione del CSV", "danger");
             }
         });
         
@@ -698,7 +698,7 @@
                 if (data.status === 'success') {
                     const validDevices = data.devices.filter(device => validateCsvRow(device));
                     addDevicesToFormset(validDevices);
-                    showToast(`${validDevices.length} devices imported`, 'success');
+                    showToast(`${validDevices.length} apparati importati`, 'success');
                 }
             });
         });

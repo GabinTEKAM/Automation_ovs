@@ -205,5 +205,5 @@ class Interfacce(models.Model):
         super().save(*args, **kwargs)
 
 class Configfile(models.Model):
-    conf_file = models.FileField()
+    conf_file = models.FileField(blank=False, null=False)
     device = models.ForeignKey("Devices.Apparato", on_delete=models.CASCADE, related_name='files',  null=False, blank=False)

@@ -287,14 +287,14 @@
                         return response.json();
                     })
                     .then(() => {
-                        showToast('Configuration applied successfully!', 'success');
+                        showToast('Configurazione applicata con successo!', 'success');
                         // Reload after a short delay to show the toast
                         setTimeout(() => {
                             location.reload();
                         }, 1500);
                     })
                     .catch(error => {
-                        showToast(`Configuration failed: ${error.message}`, 'danger');
+                        showToast(`Configurazione non riuscita: ${error.message}`, 'danger');
                         // Restore button state
                         button.innerHTML = originalHtml;
                         if (deviceStatusCache[deviceId] === 'up') {

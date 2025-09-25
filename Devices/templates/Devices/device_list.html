@@ -99,6 +99,8 @@
 
       <form id="deleteDeviceForm" method="POST">
         {% csrf_token %}
+        <!-- Add a hidden input that will be updated by JavaScript -->
+        <input type="hidden" name="delete_config" id="deleteConfigInput" value="false">
         <div class="modal-header">
           <h5 class="modal-title" id="deleteModalLabel">Elimina Apparato</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -110,7 +112,8 @@
 
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">No</button>
-          <button type="submit" class="btn btn-danger">Si, Elimina</button>
+          <button type="button" class="btn btn-danger" id="deleteDeviceOnlyBtn" value="False">Si, Elimina Solo dalla Database</button>
+          <button type="button" class="btn btn-warning" id="deleteConfigBtn"value="True">Elimina Configurazione</button>
         </div>
       </form>
 
@@ -129,6 +132,9 @@ document.addEventListener("DOMContentLoaded", function () {
     const deleteButtons = document.querySelectorAll('.delete-btn');
     const deleteForm = document.getElementById('deleteDeviceForm');
     const deviceNamePlaceholder = document.getElementById('deviceNamePlaceholder');
+    const deleteConfigInput = document.getElementById('deleteConfigInput');
+    const deleteDeviceOnlyBtn = document.getElementById('deleteDeviceOnlyBtn');
+    const deleteConfigBtn = document.getElementById('deleteConfigBtn');
 
     deleteButtons.forEach(button => {
         button.addEventListener('click', function () {
@@ -140,8 +146,25 @@ document.addEventListener("DOMContentLoaded", function () {
 
             // Replace placeholder with actual ID
             const finalUrl = deleteUrlTemplate.replace("__DEVICE_ID__", deviceId);
-            deleteForm.action = finalUrl;        
+            deleteForm.action = finalUrl;
+            
+            // Reset the delete_config flag to false
+            deleteConfigInput.value = "false";
         });
+    });
+
+    // Handle "Elimina Solo Database" button
+    deleteDeviceOnlyBtn.addEventListener('click', function () {
+        deleteConfigInput.value = "false";
+        console.log("Submitting form with delete_config = false");
+        deleteForm.submit();
+    });
+
+    // Handle "Elimina con Configurazione" button
+    deleteConfigBtn.addEventListener('click', function () {
+        deleteConfigInput.value = "true";
+        console.log("Submitting form with delete_config = true");
+        deleteForm.submit();
     });
 });
 </script>

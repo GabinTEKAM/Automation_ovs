@@ -132,7 +132,7 @@ def interface_isolation(request):
             interface = Interfacce.objects.get(interface_name=interface_name, device=device)
             interface.is_isolated = True
             interface.save()
-            return Response({"success": True, "message": f"Interface {interface_name} isolated successfully."}) 
+            return Response({"success": True, "message": f"Interface {interface_name} isolated successfully.",  "isolation_date": interface.isolation_date}) 
         except Exception as e:
             print(f"Error isolating interface:{interface_name},  {str(e)}")
             return Response({"success": False, "error": str(e)}, status=500)
@@ -143,7 +143,7 @@ def interface_isolation(request):
                 interface = Interfacce.objects.get(interface_name=interface_name,  device=device) 
                 interface.is_isolated=True
                 interface.save()
-            return Response({"success": True, "message": f"Interface {interface_name} isolated successfully."})
+                return Response({"success": True, "message": f"Interface {interface_name} isolated successfully.",  "isolation_date": interface.isolation_date})
         except Exception as e:
             print(f"Error isolating interface:{interface_name},  {str(e)}")
             return Response({"success": False, "error": str(e)}, status=500)

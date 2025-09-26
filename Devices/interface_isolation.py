@@ -15,6 +15,15 @@ from Devices.models import *
 
 @method_decorator(login_required, name='dispatch')
 class InterfaceIsolatedView(View):
+    """
+    View for managing isolated network interfaces.
+    This view provides a dashboard to display all isolated interfaces and allows users to remove isolation from a selected interface.
+    Methods:
+        get(request):
+            Retrieves all interfaces marked as isolated and renders them in the dashboard template.
+        post(request):
+            Removes isolation from a specified interface. Depending on the device protocol (SSH or other), it connects to the device and applies the necessary configuration to reassign the interface to its VLAN, then updates the interface status in the database.
+    """
     """Main interface configuration dashboard"""
     template_name = 'Devices/interfaces_isolated2.html'
     
@@ -108,6 +117,29 @@ class InterfaceIsolatedView(View):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def interface_isolation(request):
+    """
+    Isolates a network interface on a device by assigning it to a security VLAN.
+
+    This function retrieves the target device and interface from the request data,
+    processes the interface name, and assigns the interface to a VLAN designated for security.
+    The isolation is performed using either SSH (via Netmiko) or OpenFlow, depending on the device protocol.
+    The interface's isolation status is updated in the database.
+
+    Args:
+        request: A Django REST framework request object containing:
+            - 'ip_address': The IP address of the target device.
+            - 'interface_name': The name of the interface to isolate.
+
+    Returns:
+        Response: A DRF Response object with:
+            - success (bool): True if isolation was successful, False otherwise.
+            - message (str): Success or error message.
+            - isolation_date (datetime, optional): The date when the interface was isolated.
+            - error (str, optional): Error message if isolation failed.
+
+    Raises:
+        Exception: If device or VLAN lookup fails, or if isolation operation encounters an error.
+    """
     target_ip = request.data.get('ip_address')
     interface_name = request.data.get('interface_name').strip()
     device = Apparato.objects.get(ip_address=target_ip) 

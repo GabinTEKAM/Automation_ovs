@@ -14,6 +14,34 @@ from django.http import JsonResponse
 
 @method_decorator(login_required, name='dispatch')
 class ConfigFileUploadView(View):
+    """
+    View for handling configuration file uploads for network devices.
+    This view supports both GET and POST requests:
+    - GET: Renders the configuration file upload form, optionally pre-selecting a device.
+    - POST: Handles the upload and processing of configuration files for devices using either SSH or OpenFlow protocols.
+    Key Methods:
+    -----------
+    - get_device(): Retrieves the selected device from URL kwargs or GET parameters.
+    - get(): Renders the upload form with device selection.
+    - post(): Processes the uploaded configuration file:
+        - For SSH devices: Sends the configuration to the device using SSH.
+        - For OpenFlow devices: Parses the uploaded JSON file, processes each flow, and sends them to the device.
+        - Handles AJAX requests with JSON responses for success or error cases.
+    - render_form(): Helper to render the form with context.
+    Attributes:
+    -----------
+    - template_name: Path to the template used for rendering the upload form.
+    Context Variables:
+    ------------------
+    - form: The configuration file upload form.
+    - selected_device: The device selected for configuration.
+    - devices: List of all available devices.
+    - show_device_select: Boolean indicating whether to show the device selection dropdown.
+    Error Handling:
+    ---------------
+    - Provides user-friendly error messages for missing device selection, invalid file formats, and flow processing failures.
+    - Supports both standard and AJAX requests with appropriate responses.
+    """
     template_name = 'Devices/upload_configfile.html'
 
     def get_device(self):
@@ -160,6 +188,21 @@ class ConfigFileUploadView(View):
 
 # delete flow  from  file 
 def delete_flow_from_file(device):
+    """
+    Deletes flows associated with the given device from its configuration file.
+
+    This function retrieves the configuration file for the specified device, parses its JSON content,
+    and attempts to delete each flow listed in the file by calling the `delete_flow` function.
+    The function handles HTTP request errors and reports the status of each flow deletion.
+    After processing, it returns a JsonResponse indicating success or failure.
+
+    Args:
+        device: The device object for which flows should be deleted. Must have a `datapath_id` attribute.
+
+    Returns:
+        JsonResponse: A response object indicating whether the flows were successfully deleted or if the
+        configuration file was not found.
+    """
     file = Configfile.objects.filter(device=device).first()
     if file:
         file_data = file.read().decode('utf-8')

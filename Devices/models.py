@@ -9,6 +9,40 @@ from netmiko.ssh_dispatcher  import CLASS_MAPPER
 fernet = Fernet(settings.FERNET_SECRET_KEY)
 
 class Apparato(models.Model):
+    """Represents a network device ("Apparato") in the system.
+    Fields:
+        device_name (CharField): Name of the device.
+        ip_address (GenericIPAddressField): IP address of the device.
+        device_type (CharField): Type of device, chosen from CLASS_MAPPER keys excluding '_telnet' and '_ssh' suffixes.
+        device_layer (CharField): Device layer, either 'L2' or 'L3'.
+        protocol (CharField): Communication protocol, either 'SSH' or 'OpenFlow'.
+        datapath_id (CharField): Optional identifier for OpenFlow datapath.
+        ssh_username (CharField): SSH username for device access.
+        ssh_password (BinaryField): Encrypted SSH password.
+        enable_password (BinaryField): Encrypted enable password.
+    Properties:
+        decrypted_ssh_password (str): Returns the decrypted SSH password.
+        decrypted_enable_password (str): Returns the decrypted enable password.
+        config_complete (bool): Indicates if the device configuration is complete (at least one VLAN and one interface assigned to a VLAN).
+    Methods:
+        __init__(self, *args, **kwargs): Initializes the device, optionally accepting plaintext passwords for encryption.
+        _encrypt(self, value): Encrypts a plaintext string using Fernet.
+        _decrypt(self, value): Decrypts an encrypted value using Fernet.
+        __str__(self): Returns a string representation of the device.
+        clean(self): Validates required fields based on protocol.
+        save(self, *args, **kwargs): Encrypts plaintext passwords before saving.
+        _compute_config_complete(self): Computes if the device is fully configured.
+        with_configuration_state(): Returns a queryset annotated with the configuration state of each device.
+    Configuration State Annotation:
+        - "Interfacce Apparato non rilevate": No interfaces discovered.
+        - "Non Configurato": Not configured (less than 2 VLANs or no valid VLAN assignment).
+        - "Parzialmente configurato": Partial configuration (at least 2 VLANs, but no valid VLAN assignment).
+        - "Configurato": Fully configured (at least 2 VLANs and valid VLAN assignment).
+        - "Unknown": Default state if none of the above apply.
+    Relationships:
+        - Assumes related models 'Interfacce' (interfaces) and 'vlans' (VLANs) exist and are linked to Apparato.
+    """
+    
     PROTOCOL_CHOICES = [('SSH', 'SSH'), ('OpenFlow', 'OpenFlow')]
     DEVICE_LAYER_CHOICES = [('L2', 'L2'), ('L3', 'L3')]
 
@@ -151,6 +185,17 @@ class Apparato(models.Model):
             )
         )
 class VLAN(models.Model):
+    """
+    Represents a VLAN (Virtual Local Area Network) associated with a specific device.
+    Attributes:
+        vlan_description (CharField): A brief description of the VLAN (max length 100).
+        vlan_number (IntegerField): The VLAN identifier number.
+        device (ForeignKey): Reference to the associated Apparato device. Cannot be null or blank.
+    Meta:
+        constraints: Ensures that each device can only have one VLAN with a given vlan_number (unique per device).
+    Methods:
+        __str__(): Returns a human-readable representation of the VLAN, including its number and description.
+    """
     vlan_description = models.CharField(max_length=100)
     vlan_number = models.IntegerField()
     device = models.ForeignKey('Apparato', on_delete=models.CASCADE, related_name='vlans', null=False, blank=False)
@@ -164,6 +209,22 @@ class VLAN(models.Model):
         return f"VLAN {self.vlan_number} - {self.vlan_description}"
 
 class Interfacce(models.Model):
+    """
+    Represents a network interface associated with a device.
+    Attributes:
+        MODE_CHOICES (list): Available interface modes ('access' or 'trunk').
+        device (ForeignKey): Reference to the Apparato device this interface belongs to.
+        interface_name (CharField): Name of the interface.
+        vlan (ForeignKey): Reference to the VLAN associated with this interface.
+        is_isolated (BooleanField): Indicates if the interface is isolated.
+        mode (CharField): Mode of the interface ('access' or 'trunk').
+        isolation_date (DateTimeField): Timestamp when the interface was isolated.
+    Methods:
+        clean():
+            Validates that a VLAN is selected when a mode is specified and that the VLAN belongs to the same device.
+        save(*args, **kwargs):
+            Handles automatic setting of isolation_date when the interface is isolated or unisolated, and performs validation on save.
+    """
     MODE_CHOICES = [
         ('access', 'Access'),
         ('trunk', 'Trunk'),
@@ -205,5 +266,13 @@ class Interfacce(models.Model):
         super().save(*args, **kwargs)
 
 class Configfile(models.Model):
+    """
+    Model representing a configuration file associated with a device.
+
+    Attributes:
+        conf_file (FileField): The uploaded configuration file. Cannot be blank or null.
+        device (ForeignKey): Reference to the related Apparato device. Cannot be blank or null.
+            Uses CASCADE deletion and is accessible via the 'files' related name.
+    """
     conf_file = models.FileField(blank=False, null=False)
     device = models.ForeignKey("Devices.Apparato", on_delete=models.CASCADE, related_name='files',  null=False, blank=False)

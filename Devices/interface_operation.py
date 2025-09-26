@@ -16,6 +16,19 @@ import re
 
 @method_decorator(login_required, name='dispatch')
 class InterfaceManagerView(TemplateView):
+    """
+    Displays the main dashboard for interface configuration.
+    Attributes:
+        template_name (str): Path to the template used for rendering the view.
+    Methods:
+        get_context_data(**kwargs):
+            Extends the context data for the template with a list of all devices,
+            and, if a device is selected via URL kwargs or GET parameters, adds
+            the selected device to the context.
+            Context:
+                devices (QuerySet): All Apparato objects ordered by device_name.
+                selected_device (Apparato or None): The currently selected device, if any.
+    """
     """Main interface configuration dashboard"""
     template_name = 'Devices/interfaces_manager.html'
     
@@ -37,7 +50,21 @@ class InterfaceManagerView(TemplateView):
 
 @method_decorator(login_required, name='dispatch')
 class DeviceConfigAPI(View):
-    """Handles device configuration data"""
+    """
+    API view for handling device configuration operations.
+    Methods
+    -------
+    get(request):
+        Retrieves all configuration data for a selected device, including interfaces, isolated interfaces, and available VLANs.
+        - Expects 'device_id' as a GET parameter.
+        - Returns a JSON response with interface details and VLANs, or an error if device_id is missing or retrieval fails.
+    post(request):
+        Applies configuration changes to a device's interfaces.
+        - Expects a JSON payload containing 'device_id' and a list of interfaces with their configuration.
+        - Updates the database with new interface configurations.
+        - Applies configuration to the device via SSH or ODL, depending on the device protocol.
+        - Returns a success response if configuration is applied, or an error if any step fails.
+    """
     
     def get(self, request):
         """Get all configuration data for selected device"""
@@ -137,7 +164,24 @@ class DeviceConfigAPI(View):
 
 @method_decorator(login_required, name='dispatch')
 class InterfaceCSVImportView(View):
-    """Handles CSV file processing"""
+    """Django view for importing and validating device interface configurations from a CSV file.
+    This view processes a POST request containing a CSV file and a device ID. It parses each row of the CSV,
+    normalizes interface and mode values, matches interfaces against the device's existing interfaces, and
+    validates VLAN assignments. The results for each row, including validation status and any errors, are
+    returned in a JSON response.
+    Methods
+    -------
+    post(request):
+        Handles the CSV file upload and processes each row for interface and VLAN validation.
+    _normalize_row(interface, mode):
+        Normalizes the interface string and mode value for consistent matching and validation.
+    _match_interface(normalized_name, interfaces):
+        Attempts to match a normalized interface name against the list of device interfaces.
+    Returns
+    -------
+    JsonResponse
+        A JSON response containing the validation results for each row and summary statistics.
+    """
     
     def post(self, request):
         try:
@@ -278,7 +322,27 @@ class InterfaceCSVImportView(View):
 
 @method_decorator(login_required, name='dispatch')
 class InterfaceDiscoveryView(View):
-    """Discover interfaces for a device"""
+    """
+    View to discover network interfaces for a given device.
+    GET request parameters:
+        - device_id (str): The ID of the device to discover interfaces for.
+    Workflow:
+        1. Validates the presence of device_id in the request.
+        2. Retrieves the device from the database using device_id.
+        3. Ensures the device uses the SSH protocol.
+        4. Collects interface information from the device.
+        5. Saves discovered interfaces to the database.
+        6. Retrieves the 'security' VLAN for the device and creates it on the device.
+        7. Redirects to the interface manager view for the device.
+    Responses:
+        - 400 Bad Request: If device_id is missing, device protocol is not SSH, or interface discovery fails.
+        - 404 Not Found: If the device does not exist.
+        - 302 Redirect: On successful interface discovery and VLAN creation.
+    Exceptions handled:
+        - Apparato.DoesNotExist: Device not found.
+        - ValidationError: Validation errors during processing.
+        - Other exceptions: Unexpected errors during interface discovery.
+    """
     
     def get(self, request):
         device_id = request.GET.get('device_id')

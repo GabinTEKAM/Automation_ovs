@@ -10,6 +10,24 @@ class DeviceConnectionError(Exception):
     pass
 
 class TemplateLoader:
+    """
+    Loads and renders Jinja2 templates for device configurations.
+    Args:
+        template_dir (str): Directory containing template files, relative to the current file. Defaults to "devices_templates".
+    Attributes:
+        env (jinja2.Environment): Jinja2 environment configured with the template directory.
+    Methods:
+        render(vendor, template_name, context):
+            Renders a template for the specified vendor and template name using the provided context.
+            Args:
+                vendor (str): Name of the vendor (used as a subdirectory).
+                template_name (str): Name of the template file (without extension).
+                context (dict): Dictionary of variables to pass to the template.
+            Returns:
+                list: Rendered template as a list of lines.
+            Raises:
+                FileNotFoundError: If the specified template cannot be found.
+    """
     def __init__(self, template_dir="devices_templates"):
         base_dir = os.path.dirname(os.path.abspath(__file__))  
         full_path = os.path.join(base_dir, template_dir)     

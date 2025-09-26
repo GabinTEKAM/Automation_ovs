@@ -15,6 +15,29 @@ from .models import VLAN, Apparato
 
 @method_decorator(login_required, name='dispatch')
 class VlanCreateView(View):
+    """
+    View for creating VLANs and associating them with a selected device.
+    This view handles both GET and POST requests:
+    - GET: Renders a formset for VLAN creation, allowing the user to select a device and input VLAN details.
+    - POST: Processes the submitted formset, validates input, saves VLANs to the database, and pushes configuration to the device via SSH or OpenFlow as appropriate.
+    Key Methods:
+    - get_device(): Retrieves the selected device from URL kwargs or GET parameters.
+    - get_formset(data=None): Constructs the VLAN formset, optionally initialized with POST data.
+    - get(request, *args, **kwargs): Renders the VLAN creation form.
+    - post(request, *args, **kwargs): Handles form submission, validates and saves VLANs, and pushes configuration to the device.
+    - render_form(request, formset): Helper to render the form with context.
+    Inner Classes:
+    - VlanFormSet: Custom formset class with validation to prevent duplicate VLAN numbers and descriptions, and to ensure at least one VLAN is added.
+    Context Variables:
+    - formset: The VLAN formset for user input.
+    - selected_device: The device selected for VLAN creation.
+    - devices: List of all available devices for selection.
+    - show_device_select: Boolean indicating whether to display the device selector.
+    Error Handling:
+    - Displays error messages for missing device selection, form validation errors, and exceptions during VLAN creation.
+    Template:
+    - Renders 'devices/create_vlan.html' with the provided context.
+    """
     template_name = 'devices/create_vlan.html'
     
     def get_device(self):
@@ -139,6 +162,18 @@ class VlanCreateView(View):
 
 @method_decorator(login_required, name='dispatch')   
 class VlanListView(View):
+    """
+    VlanListView displays a list of VLANs for a selected device.
+    Attributes:
+        template_name (str): Path to the template used for rendering the VLAN list.
+    Methods:
+        get(request, *args, **kwargs):
+            Handles GET requests to display VLANs associated with a selected device.
+            - Retrieves the device ID from URL parameters or query string.
+            - If a device is selected, fetches its VLANs excluding those with the description 'security'.
+            - If no device is selected, lists all devices.
+            - Passes the selected device, VLANs, and all devices (ordered by name) to the template context.
+    """
     template_name = 'devices/vlan_list.html'
     
     def get(self, request, *args, **kwargs):

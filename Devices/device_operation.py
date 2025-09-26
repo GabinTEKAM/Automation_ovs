@@ -23,6 +23,25 @@ from .models import  *
 
 @method_decorator(login_required, name='dispatch')
 class DeviceRegistrationView(View):
+    """
+    DeviceRegistrationView handles the registration of network devices via a formset.
+    Attributes:
+        template_name (str): Path to the HTML template for device registration.
+    Methods:
+        get(request, *args, **kwargs):
+            Renders the device registration formset for new device entries.
+        dispatch(*args, **kwargs):
+            Overrides the default dispatch method to exempt CSRF protection.
+        post(request, *args, **kwargs):
+            Processes submitted device registration forms:
+                - Validates and saves device data atomically.
+                - Categorizes devices by protocol (OpenFlow, SSH).
+                - Creates a default security VLAN for each device.
+                - Initializes session state for device processing.
+                - Triggers processing functions for SSH and OpenFlow devices.
+                - Redirects to the device list on success.
+            Returns a bad request response for invalid submissions.
+    """
     template_name = 'Devices/device_registration.html'
 
     def get(self, request, *args, **kwargs):
@@ -78,6 +97,19 @@ class DeviceRegistrationView(View):
 
 @method_decorator(login_required, name='dispatch')
 class DeviceUpdateView(UpdateView):
+    """
+    View for updating an Apparato device instance.
+    Inherits from Django's UpdateView and uses ApparatoUpdateForm for validation.
+    Renders the 'Devices/device_update.html' template and redirects to 'index' on success.
+    Methods:
+        get_form_kwargs():
+            Extends form kwargs with 'has_interfaces', indicating if the device has related Interfacce objects.
+        form_valid(form):
+            Handles form submission:
+                - Enforces server-side protection for protocol and device_type fields if interfaces exist.
+                - Encrypts and updates ssh_password and enable_password if provided.
+                - Saves the device instance and proceeds with the default form_valid behavior.
+    """
     model = Apparato
     form_class = ApparatoUpdateForm
     template_name = 'Devices/device_update.html'
@@ -106,7 +138,27 @@ class DeviceUpdateView(UpdateView):
         return super().form_valid(form)
 
 @method_decorator(login_required, name='dispatch')
+
 class DeviceCSVImportView(View):
+    """
+        DeviceCSVImportView handles CSV file uploads for device import.
+        POST:
+            - Expects a file upload with key 'csv_file' containing device data in CSV format.
+            - Validates that the file contains at least a header and one data row.
+            - Parses the CSV and extracts device information fields:
+                - device_name
+                - ip_address
+                - device_type
+                - protocol (defaults to 'SSH' if missing)
+                - device_layer (defaults to 'L2' if missing)
+                - ssh_username
+                - ssh_password
+                - enable_password
+            - Returns a JSON response with the parsed devices on success.
+            - Returns error messages in JSON format for invalid files or exceptions.
+        Decorators:
+            - Requires user authentication (login_required).
+    """
     def post(self, request, *args, **kwargs):
         if request.FILES.get('csv_file'):
             try:
@@ -145,7 +197,18 @@ class DeviceCSVImportView(View):
 
 @method_decorator(login_required, name='dispatch')
 class DeviceListView(TemplateView):
-    """Main interface configuration dashboard"""
+    """
+    Displays the main interface configuration dashboard for devices.
+
+    Attributes:
+        template_name (str): The template used to render the device list view.
+
+    Methods:
+        get_context_data(**kwargs):
+            Retrieves all Apparato instances, orders them by device name, and prepares
+            a list of device data dictionaries to be passed to the template context
+            under the 'devices' key.
+    """
     template_name = 'Devices/device_list.html'    
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -183,6 +246,34 @@ class DeviceListView(TemplateView):
 
 @method_decorator(login_required, name='dispatch')
 class DeviceDeleteView(DeleteView):
+    """
+    View for handling the deletion of Apparato (device) objects.
+    This view extends Django's DeleteView and provides custom pre-deletion logic
+    for devices using either the 'OpenFlow' or 'SSH' protocol. Depending on the protocol
+    and the user's request, it performs additional cleanup actions before deleting the device.
+    OpenFlow devices:
+        - If 'delete_config' is set to 'true' in the POST data, attempts to delete flows
+          associated with the device, either from a configuration file or by constructing
+          flow IDs for interfaces and VLANs.
+        - Handles exceptions during flow deletion and logs errors.
+    SSH devices:
+        - If 'delete_config' is set to 'true', connects to the device via SSH and removes VLANs
+          and updates interfaces to remove VLAN assignments.
+        - Handles exceptions during SSH operations and logs errors.
+        - If 'delete_config' is not set, skips device configuration changes and only deletes
+          local database records.
+    The actual database deletion is simulated (the object is not deleted), and the user is redirected
+    to the device list view after the operation.
+    Attributes:
+        model (Apparato): The device model to be deleted.
+        success_url (str): URL to redirect to after successful deletion.
+        template_name (str): Template used for the confirmation page.
+    Methods:
+        post(request, *args, **kwargs): Handles POST requests and delegates to delete().
+        delete(request, *args, **kwargs): Performs pre-deletion logic based on device protocol,
+            then simulates deletion and redirects.
+    """
+
     model = Apparato
     success_url = reverse_lazy('device-list')
     template_name = 'devices/device_confirm_delete.html'
@@ -313,6 +404,24 @@ class DeviceDeleteView(DeleteView):
 
 @method_decorator(login_required, name='dispatch')
 class DeviceStatusBatchView(View):
+    """
+    View to retrieve the status of one or multiple network devices.
+    Methods
+    -------
+    get(request, device_id=None, **kwargs):
+        Handles GET requests to fetch the status of devices.
+        If a device_id is provided, returns the status for that device;
+        otherwise, returns the status for all devices.
+        Uses caching to avoid repeated status checks within a short interval.
+    check_ssh_device(device):
+        Checks the status of a device using the SSH protocol.
+        Attempts to connect to the device via SSH and returns "up" if successful,
+        otherwise returns "down".
+    check_openflow_device(device):
+        Checks the status of a device using the OpenFlow protocol.
+        Returns the device status if available, otherwise returns "down".
+    """
+    
     def get(self, request,device_id = None, **kwargs):
         device_id = device_id or request.GET.get('device_id')
         if device_id:
@@ -378,6 +487,16 @@ class DeviceStatusBatchView(View):
 
 @method_decorator(login_required, name='dispatch')
 class DeviceListInventoryView(DeviceListView):
+    """
+    View for displaying a list of devices with their inventory details.
+    Attributes:
+        template_name (str): The template used to render the device inventory view.
+    Methods:
+        get_context_data(**kwargs):
+            Extends the context data with a list of devices, each represented as a dictionary
+            containing device details such as id, name, IP address, type, protocol, and configuration state.
+            The devices are retrieved using Apparato.with_configuration_state() and ordered by device name.
+    """
     template_name = 'Devices/device_inventory.html'
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -399,6 +518,19 @@ class DeviceListInventoryView(DeviceListView):
 
 @method_decorator(login_required, name='dispatch')
 class DeviceConfigCli(View):
+    """
+    DeviceConfigCli is a Django class-based view that handles GET requests to fetch the configuration of a network device.
+    Methods:
+        get(request, *args, **kwargs):
+            Retrieves the device ID from the request's query parameters.
+            - Validates the presence of the device ID.
+            - Fetches the device object from the database using the provided ID.
+            - If the device exists, establishes a connection using NetworkDevice and retrieves its configuration.
+            - Returns the VLAN and interface data in a JSON response.
+            - Handles errors and returns appropriate JSON error responses with status codes.
+    Returns:
+        JsonResponse containing device configuration data or error messages.
+    """
     def get(self, request, *args, **kwargs):
         device_id = request.GET.get('device_id')
         print(f"Fetching device config for ID: {device_id}")
@@ -427,6 +559,15 @@ class DeviceConfigCli(View):
         
 @method_decorator(login_required, name='dispatch')
 class DeviceConfigDisplay(View):
+    """
+    View for displaying device configurations excluding devices using the 'OpenFlow' protocol.
+    Attributes:
+        template_name (str): The path to the template used for rendering the device configuration page.
+    Methods:
+        get(request, *args, **kwargs):
+            Handles GET requests by retrieving all Apparato objects that do not use the 'OpenFlow' protocol,
+            ordered by device name, and renders them in the specified template.
+    """
     template_name = 'devices/device_configuration.html'
     
     def get(self, request, *args, **kwargs):

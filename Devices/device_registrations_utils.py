@@ -96,8 +96,8 @@ def process_openflow_devices(request):
                             # Add default flow if needed
                             iso = add_default_flow(node_id) 
                             print(f"Default flow added for node {node_id}: {iso}")
-                            fw = add_forwarding_vlan_flow(node_id)
-                            print(f"Forwarding flow added for node {node_id}: {fw}")
+                            # fw = add_forwarding_vlan_flow(node_id)
+                            # print(f"Forwarding flow added for node {node_id}: {fw}")
                     else:
                         print(f"No matching datapath for device {device_id} with IP {device.ip_address}")
                         of_state['failed'].append({

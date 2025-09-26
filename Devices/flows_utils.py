@@ -378,8 +378,14 @@ def add_vlan_flow(node_id:str, vlan_id:int, interface_name:str) -> bool:
                                 },
                                 {
                                     "order": 1,
+                                    
                                     "set-field": {  # ✅ CORRECT SYNTAX
-                                        "vlan-id": vlan_id
+                                        "vlan-match": {        # This wrapper is REQUIRED by the ODL YANG model.
+                                            "vlan-id": {
+                                                "vlan-id": vlan_id,
+                                                "vlan-id-present": True # This means "apply/Set this VLAN ID"
+                                            }
+                                        }
                                     }
                                 }
                             ]
@@ -497,3 +503,50 @@ def add_forwarding_vlan_flow(node_id: str) -> bool:
     except requests.exceptions.RequestException as e:
         print(f"Error adding forwarding flow: {e}")
         return False
+        
+
+def vlan_forwarding_flow(node_id: str, vlan_id: int) -> bool:
+    """Forward all VLAN traffic EXCEPT specific isolation VLAN"""
+    flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/1/flow/table1-vlan{vlan_id}-normal"
+
+    flow_body = {
+        "flow": {
+
+            "id": f"table1-vlan{vlan_id}-normal",
+            "table_id": 1,
+            "priority": 1000,
+            "match": {
+                "vlan-match": {
+                    "vlan-id": {
+                        "vlan-id": vlan_id,
+                        "vlan-id-present": True
+                    }
+                }
+            },
+            "instructions": {
+                "instruction": [
+                    {
+                        "order": 0,
+                        "apply-actions": {
+                            "action": [
+                                {
+                                    "order": 0,
+                                    "output-action": {
+                                        "output-node-connector": "NORMAL"
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                ]
+            }
+        }
+    } 
+
+    try:
+        send_odl_request("PUT", flow_url, data=flow_body)
+        return True 
+    except requests.exceptions.RequestException as e:
+        print(f"Error adding VLAN forwarding flow: {e}")
+        return False
+    

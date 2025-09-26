@@ -8,6 +8,7 @@ from django.utils.decorators import method_decorator
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, redirect
 from Devices.Devices_connect import NetworkDevice
+from Devices.flows_utils import vlan_forwarding_flow
 from .forms import VlanForm
 from .models import VLAN, Apparato
 
@@ -79,6 +80,11 @@ class VlanCreateView(View):
                     netdev.create_vlan([{'vlan_id': vlan.vlan_number, 'vlan_name': vlan.vlan_description} 
                                         for vlan in vlan_objects])
                     push_vlan_to_device(vlan_objects, selected_device)
+                elif selected_device.protocol=='OpenFlow':
+                    node_id = f"openflow:{selected_device.datapath_id}"
+                    for vlan in vlan_objects:
+                        vlan_id = vlan.vlan_number
+                        vlan_forwarding_flow(node_id, vlan_id)
                 return redirect(reverse('vlan-list') + f'?device={selected_device.id}')
                 
             except Exception as e:

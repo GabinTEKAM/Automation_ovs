@@ -105,7 +105,8 @@ class NetworkDevice:
         try:
             if not self.connection:
                 self.connect()
-            return self.connection.send_config_set(commands)
+            self.connection.send_config_set(commands)
+            return self.connection.send_command("write memory")
         except Exception as e:
             print(f"Command execution failed: {str(e)}")
             raise
@@ -160,6 +161,7 @@ class NetworkDevice:
                 template,
                 context
             )
+            print("Commands to be sent:", commands)
             self._send_commands(commands)
             print(f"Assigned VLAN {vlan_id} to {interface} ({mode} mode)")
         except Exception as e:
@@ -216,24 +218,23 @@ class NetworkDevice:
         """ Assign VLANs to multiple interfaces based on a mapping dictionary.  
         :param mapping_dict: Dict[str, int] - Keys are interface names, values are VLAN IDs
         """
+        print("Mapping list for VLAN assignment:", mapping_list)
+        # mapping_list is a list of dicts: [{'interface_name': ..., 'vlan_id': ...}, ...]
         context = {
-            'interface_vlan_mapping': {
-                "interface_name": interface,
-                "vlan_id": vlan_id}
-                for interface, vlan_id in mapping_list
-            }
-        
+            'interface_vlan_mapping': mapping_list
+        }
+        print("Context for VLAN assignment:", context)
         try:
-            
             commands = self.template_loader.render(
                 self.device_type,
                 'assign_vlan_access',
                 context
             )
+            print("Commands to be sent:", commands)
             self._send_commands(commands)
         except Exception as e:
-            for interface, vlan_id in mapping_list:
-                print(f"Failed to assign VLAN {vlan_id} to {interface}: {str(e)}")
+            for mapping in mapping_list:
+                print(f"Failed to assign VLAN {mapping['vlan_id']} to {mapping['interface_name']}: {str(e)}")
             raise
     
     @staticmethod

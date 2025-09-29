@@ -1,8 +1,4 @@
-.cke_dialog_body #overlayBlock,
-.cke_dialog_body #no_check_over
-{
-    top: 39px !important;
-}
+
 
 div[name=SpellTab] .wsc-spelltab-bottom .cke_dialog_ui_vbox td > .cke_dialog_ui_button:first-child
 {

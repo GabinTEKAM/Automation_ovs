@@ -303,23 +303,23 @@ class DeviceDeleteView(DeleteView):
                         # flows = file_data.get('flows', [])
                         # for flow in flows:
                             # delete_flow(node_id, flow.get('table_id', 0), flow.get('id'))
-                        for interface in Interfacce.objects.filter(device=device):
-                            flow_id = f"vlan-on-interface-{interface.interface_name}"
+                        for interface in Interfacce.objects.filter(device=device, vlan__isnull=False):
+                            flow_id = f"interface-vlan-{interface.interface_name}-{interface.vlan.vlan_number}"
                             delete_flow(node_id, 0, flow_id)
-                        for other_flow in ["default_flow", f"vlan_isolation_{node_id}", f"forwarding_vlan_{node_id}"]:
-                            delete_flow(node_id, 1, other_flow)
+                        # for other_flow in ["default_flow", f"vlan_isolation_{node_id}", f"forwarding_vlan_{node_id}"]:
+                        #     delete_flow(node_id, 1, other_flow)
                     except Exception as e:
                         print(f"Error reading config file: {str(e)}")
                 else:
                     try:
-                        for interface in Interfacce.objects.filter(device=device):
-                            flow_id = f"vlan_on_interface_{interface.interface_name}"
+                        for interface in Interfacce.objects.filter(device=device, vlan__isnull=False):
+                            flow_id = f"interface-vlan-{interface.interface_name}-{interface.vlan.vlan_number}"
                             delete_flow(node_id, 0, flow_id)
-                        for other_flow in ["default_flow", f"vlan_isolation_{node_id}"]:
-                            delete_flow(node_id, 1, other_flow)
-                        for vlan in VLAN.objects.filter(device=device):
-                            flow_id = f"table1-vlan{vlan.vlan_number}-normal"
-                            delete_flow(node_id, 1, flow_id)
+                        # for other_flow in ["default_flow", f"vlan_isolation_{node_id}"]:
+                        #     delete_flow(node_id, 1, other_flow)
+                        # for vlan in VLAN.objects.filter(device=device):
+                        #     flow_id = f"table1-vlan{vlan.vlan_number}-normal"
+                            # delete_flow(node_id, 1, flow_id)
                     except Exception as e:
                         print(f"Error deleting flows without config file: {str(e)}")
 

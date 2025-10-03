@@ -23,23 +23,12 @@ document.addEventListener('DOMContentLoaded', function() {
         csvData: []
     };
 
-    // // Event listeners
-    // deviceSelect.addEventListener('change', () => {
-    //     loadDeviceInterfaces();
-    //     deviceStatus();
-    // });  
 
     // csvImportForm.addEventListener('submit', handleCsvImport);
     applyConfigBtn.addEventListener('click', applyConfiguration);
     document.getElementById('applyCsvBtn').addEventListener('click', applyValidCsvEntries);
     // document.getElementById('resetConfigBtn').addEventListener('click', resetInterfaceConfig);
     
-    // // Check if device is selected on page load
-    // if (deviceSelect.value) {
-    //     showLoadingOverlay();
-    //     loadDeviceInterfaces();    
-    //     deviceStatus();
-    // }
 
     // Prevent default form submission
     deviceSelectForm.addEventListener('submit', function(e) {
@@ -126,19 +115,25 @@ document.addEventListener('DOMContentLoaded', function() {
                     'Content-Type': 'application/json'
                 }
             });
-            
-            const result = await response.json();
-            
-            if (result.status === 'success') {
+            console.log('Discovery response status:', response.status);
+            console.log('Full response:', response);
+
+            if (response.ok) {
+                console.log('Discovery successful:', response);
+
                 showToast('Interfacce rilevate con successo!', 'success');
                 // Reload interfaces after a short delay to allow discovery to complete
                 setTimeout(loadDeviceInterfaces, 2000);
             } else {
-                showToast(`Rilevamento delle interfacce fallito: ${result.message}`, 'danger');
+
+                showToast(`Rilevamento delle interfacce fallito: ${response.message}`, 'danger');
             }
         } catch (error) {
+            console.log('Network error:', error);
+            console.log('Full error details:', error);
             showToast(`Network error: ${error.message}`, 'danger');
         } finally {
+            console.log('Discovery process completed');
             hideLoadingOverlay();
         }
     }
@@ -151,6 +146,13 @@ document.addEventListener('DOMContentLoaded', function() {
             `<tr data-interface-id="${intf.id}">
                 <td>${intf.interface_name}</td>
                 <td>
+                    <select class="form-select mode-select">
+                        <option value="">-- Select Mode --</option>
+                        <option value="access" ${intf.mode === 'access' ? 'selected' : ''} ${'selected'}>Access</option>
+                        <option value="trunk" ${intf.mode === 'trunk' ? 'selected' : ''}>Trunk</option>
+                    </select>
+                </td>
+                <td>
                     <select class="form-select vlan-select">
                         <option value="">-- Select VLAN --</option>
                         ${Object.entries(state.vlans).map(([key, value]) => `
@@ -161,13 +163,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         `).join('')}
                     </select>
                 </td>
-                <td>
-                    <select class="form-select mode-select">
-                        <option value="">-- Select Mode --</option>
-                        <option value="access" ${intf.mode === 'access' ? 'selected' : ''} ${'selected'}>Access</option>
-                        <option value="trunk" ${intf.mode === 'trunk' ? 'selected' : ''}>Trunk</option>
-                    </select>
-                </td>
+                
                 <td class="status-cell">
                     ${intf.vlan && intf.mode ? 
                         `<span class="badge bg-success">${intf.mode} (VLAN ${state.vlans[intf.vlan]})</span>` : 
@@ -207,7 +203,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 <span class="badge bg-info">
                     <i class="fas fa-pencil-alt"></i> Pending
                 </span>
-                <div class="small text-muted">${modeSelect.value} - VLAN ${vlanSelect.options[vlanSelect.selectedIndex].text}</div>
+              ${modeSelect.value === "access" ?  `<div class="small text-muted">${modeSelect.value} - VLAN ${vlanSelect.options[vlanSelect.selectedIndex].text}</div>` : ''}
             `;
         } else {
             row.querySelector('.status-cell').innerHTML = `
@@ -553,6 +549,41 @@ document.addEventListener('DOMContentLoaded', function() {
     //     }
     // }
 
+    interfaceTableBody.addEventListener('change', function(event) {
+        if (event.target.classList.contains('mode-select')) {
+            const  mode = event.target;
+            const  row = mode.closest('tr');
+            const  vlanSelect = row.querySelector('.vlan-select');
+
+            // check if 'Trunk' is selected
+            if (mode.value === 'trunk') {
+                // disable the VLAN select
+                vlanSelect.selectedIndex=1; 
+                vlanSelect.disabled = true;
+            } else {
+                // enable the VLAN select
+                vlanSelect.disabled = false;
+            }
+            updateRowStatus(event);
+        }
+    });
+    
+    function loadTrunkInterfaces() { 
+        const modeSelects = interfaceTableBody.querySelectorAll('.mode-select');
+        modeSelects.forEach(mode => {
+            console.log("Processing mode select:", mode);
+            const row = mode.closest('tr');
+            const vlanSelect = row.querySelector('.vlan-select');   
+            if (mode.value === 'trunk') {
+                // vlanSelect.selectedIndex=1; 
+                vlanSelect.disabled = true;
+            }
+        });
+    }
+
+    loadTrunkInterfaces();
+
+    
     // Utility functions
     function showToast(message, type = 'info') {
         const toastEl = document.getElementById('statusToast');
@@ -630,7 +661,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 interfaceConfigCard.style.display = 'block';
                 interfaceIsolatedCard.style.display= "block";
                 document.querySelector('.device-down-card').style.display = 'none';
-                loadDeviceInterfaces();
+                await loadDeviceInterfaces();
+                loadTrunkInterfaces();
                 
             } else {
                 // Redirect to the correct URL with device ID
@@ -640,8 +672,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 document.querySelector('.device-down-card').style.display = 'block';
             }
         });
-
-        
 
         // On load with preselected device → check status once
         if (deviceSelect.value) {
@@ -658,7 +688,8 @@ document.addEventListener('DOMContentLoaded', function() {
                     interfaceConfigCard.style.display = 'block';
                     interfaceIsolatedCard.style.display= "block";
                     document.querySelector('.device-down-card').style.display = 'none';
-                    loadDeviceInterfaces();
+                    await loadDeviceInterfaces();
+                    loadTrunkInterfaces();
                 } else {
                     hideLoadingOverlay();
                     interfaceConfigCard.style.display = 'none';

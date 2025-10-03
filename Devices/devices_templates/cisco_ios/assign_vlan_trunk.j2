@@ -1,0 +1,9 @@
+{% for mapping in  interface_vlan_mapping %}
+interface {{ mapping.interface_name }}
+switchport trunk encapsulation dot1q
+switchport mode trunk
+switchport trunk allowed vlan {{ mapping.vlan_id.join(',') }}
+{% if mapping.vlan_native %}
+ switchport trunk native vlan {{ mapping.vlan_native }}
+{% endif %}
+no shutdown

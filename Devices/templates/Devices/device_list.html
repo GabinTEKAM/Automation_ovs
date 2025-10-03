@@ -83,7 +83,7 @@
                     {% empty %}
                     <tr>
                         <td colspan="7" class="text-center text-muted">
-                            <i class="fas fa-info-circle"></i> No devices found.
+                            <i class="fas fa-info-circle"></i> Apparati non trovati.
                         </td>
                     </tr>
                     {% endfor %}
@@ -120,7 +120,14 @@
     </div>
   </div>
 </div>
-
+<!-- Loading Overlay -->
+<div id="loadingOverlay" class="loadingOverlay">
+    <div class="loadingOverlay-content">
+        <div class="status-spinner"></div>
+        <h3>Verifica raggiungibilità del dispositivo...</h3>
+        <p>Attendere mentre la connessione viene verificata...</p>
+    </div>
+</div>
 {% endblock %}
 {% block extra_js %}
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
@@ -156,7 +163,9 @@ document.addEventListener("DOMContentLoaded", function () {
     // Handle "Elimina Solo Database" button
     deleteDeviceOnlyBtn.addEventListener('click', function () {
         deleteConfigInput.value = "false";
+
         console.log("Submitting form with delete_config = false");
+        showLoadingOverlay(`Eliminando dispositivo ${deviceNamePlaceholder.textContent}...`, "Attendere mentre il dispositivo viene rimosso dal database...");
         deleteForm.submit();
     });
 
@@ -164,8 +173,21 @@ document.addEventListener("DOMContentLoaded", function () {
     deleteConfigBtn.addEventListener('click', function () {
         deleteConfigInput.value = "true";
         console.log("Submitting form with delete_config = true");
+        showLoadingOverlay(`Eliminando dispositivo ${deviceNamePlaceholder.textContent}...`, "Attendere mentre la configurazione viene rimossa...");
         deleteForm.submit();
+
     });
+    // Loading Overlay Logic
+    const loadingOverlay = document.getElementById('loadingOverlay');
+    function showLoadingOverlay(title = "Verifica raggiungibilità del dispositivo...", message = "Attendere mentre la connessione viene verificata...") {
+            loadingOverlay.classList.add('active'); 
+            loadingOverlay.querySelector('h3').textContent = title;
+            loadingOverlay.querySelector('p').textContent = message;
+        }
+
+    function hideLoadingOverlay() {
+        loadingOverlay.classList.remove('active');
+    }
 });
 </script>
 

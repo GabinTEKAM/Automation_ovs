@@ -107,7 +107,7 @@ class VlanCreateView(View):
                     node_id = f"openflow:{selected_device.datapath_id}"
                     for vlan in vlan_objects:
                         vlan_id = vlan.vlan_number
-                        vlan_forwarding_flow(node_id, vlan_id)
+                        # vlan_forwarding_flow(node_id, vlan_id)
                 return redirect(reverse('vlan-list') + f'?device={selected_device.id}')
                 
             except Exception as e:

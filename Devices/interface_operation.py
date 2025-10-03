@@ -9,6 +9,7 @@ from django.contrib.auth.decorators import login_required
 from .device_registrations_utils import collect_interfaces
 from Devices.Devices_connect import NetworkDevice 
 from .models import Apparato, Interfacce, VLAN
+from .threadflow import configure_vlan_access_ports_parallel
 import json
 import csv
 from io import StringIO
@@ -132,23 +133,30 @@ class DeviceConfigAPI(View):
                     'secret': device.decrypted_enable_password,
                 }
                 connection = NetworkDevice(netmiko_params)
-                connection.assign_interf_vlan_access(access_interfaces) 
+                connection.assign_interf_vlan_access(access_interfaces)
+                connection.assign_interf_vlan_trunk(trunk_interfaces) 
             else:
-                interfaces_vlan = access_interfaces + trunk_interfaces
-                print(f"Applying configuration to device {device.id} with interfaces: {interfaces_vlan}")
-                print(f"Applying VLANs to interfaces: {interfaces_vlan}")
 
-                for interface in interfaces_vlan:
+                # For ODL managed devices, find node_id
+                node_id = f"openflow:{device.datapath_id}"
+                if not node_id: 
+                    raise ValidationError(f"Node not found for device {device.ip_address}")
+                # Apply configuration via ODL 
+
+                configure_vlan_access_ports_parallel(node_id, access_interfaces, )
+                for interface in access_interfaces:
                     print(f'interface: {interface}')
                     print(f'interface_name: {interface["interface_name"]}')
                     print(f"Applying VLAN {interface['vlan_id']} to interface {interface['interface_name']}")
                     # Here you would call the method to apply VLANs via ODL 
-                    node_id = find_node_by_ip(device.ip_address)
-                    print(f"Node ID for {device.ip_address}: {node_id}")
-
+                    # node_id = find_node_by_ip(device.ip_address)
+                    # print(f"Node ID for {device.ip_address}: {node_id}")
+                    node_id = f"openflow:{device.datapath_id}"
                     if node_id:
                         print(f"Adding VLAN {interface['vlan_id']} to interface {interface['interface_name']} on node {node_id}")
-                        add_vlan_flow(node_id, interface['vlan_id'], interface['interface_name'])
+                        interface_vlan(node_id, interface['interface_name'], interface['vlan_id'])
+                        # configure_interface_vlan(interface['interface_name'], interface['vlan_id'])
+                        # configure_interface_vlan(interface['interface_name'], interface['vlan_id'])
                     else:  
                         print(f"Node not found for device {device.ip_address}")
                         raise ValidationError(f"Node not found for device {device.ip_address}")
@@ -367,6 +375,7 @@ class InterfaceDiscoveryView(View):
                 'secret': device.decrypted_enable_password,
             })
             interfaces = netdev.interface_discovery()
+            print(f"Discovered interfaces: {interfaces}")
             
             # Save interfaces to the database
             Interfacce.objects.bulk_create([
@@ -385,14 +394,15 @@ class InterfaceDiscoveryView(View):
             netdev = NetworkDevice(device_params)   
             netdev.create_vlan([{"vlan_id": vlan.vlan_number, "vlan_name": vlan.vlan_description}])
 
-            
-            return redirect('interface-manager', device_id=device.id) 
-            
+            return redirect('interface-manager', device_id=device.id)
+
         except Exception as e:
             print(f"Error during interface discovery: {str(e)}")
             if isinstance(e, Apparato.DoesNotExist):
+                print("Device not found.")
                 return JsonResponse({'status': 'error', 'message': 'Device not found'}, status=404)
             elif isinstance(e, ValidationError):
+                print(f"Validation error: {str(e)}")
                 return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
             else:
                 print(f"Unexpected error: {str(e)}")

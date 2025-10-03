@@ -78,16 +78,18 @@ class InterfaceForm(forms.ModelForm):
 class ApparatoUpdateForm(forms.ModelForm):
     ssh_password = forms.CharField(
         widget=forms.PasswordInput(render_value=True,         
-            attrs={'placeholder': 'Leave blank to keep current password'}),
+            attrs={'placeholder': 'Nuova password SSH'}),
+        help_text='Lascia vuoto per mantenere la password attuale',
         required=False,
         label="SSH Password", 
     )
     
     enable_password = forms.CharField(
-        widget=forms.PasswordInput(render_value=True),
+        widget=forms.PasswordInput(render_value=True, 
+            attrs={'placeholder': 'Nuova password Enable'}),
         required=False,
         label="Enable Password", 
-        help_text="Leave blank to keep current password"
+        help_text="Lascia vuoto per mantenere la password attuale"
     )
     class Meta:
         model = Apparato

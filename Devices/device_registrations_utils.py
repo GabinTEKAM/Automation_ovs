@@ -88,14 +88,14 @@ def process_openflow_devices(request):
                             'interfaces': len(interfaces)
                         }) 
                         # Add isolation VLAN flow
-                        node_id = find_node_by_ip( device.ip_address)
-                        print(f"Node ID for {device.ip_address}: {node_id}")
-                        if node_id:
-                            iso = add_isolation_vlan(node_id) 
-                            print(f"Isolation VLAN added for node {node_id}: {iso}")
-                            # Add default flow if needed
-                            iso = add_default_flow(node_id) 
-                            print(f"Default flow added for node {node_id}: {iso}")
+                        # node_id = find_node_by_ip( device.ip_address)
+                        # print(f"Node ID for {device.ip_address}: {node_id}")
+                        # if node_id:
+                        #     iso = add_isolation_vlan(node_id) 
+                        #     print(f"Isolation VLAN added for node {node_id}: {iso}")
+                        #     # Add default flow if needed
+                        #     iso = add_default_flow(node_id) 
+                        #     print(f"Default flow added for node {node_id}: {iso}")
                             # fw = add_forwarding_vlan_flow(node_id)
                             # print(f"Forwarding flow added for node {node_id}: {fw}")
                     else:

@@ -80,7 +80,7 @@ class CustomPasswordChangeDoneView(PasswordChangeDoneView):
     template_name = 'users/password_change_done.html' 
 
 def  list_users(request):
-    users = User.objects.all().values('id', 'username', 'email', 'is_staff',"last_name" , 'date_joined', 'first_name')
+    users = User.objects.all().filter(is_superuser=False).values('id', 'username', 'email', 'is_staff',"last_name" , 'date_joined', 'first_name')
     return render(request, 'users/list_users.html', {'users': users})
 
 # Delete user view

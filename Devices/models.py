@@ -245,12 +245,28 @@ class Interfacce(models.Model):
     is_isolated = models.BooleanField(default=False)
     mode = models.CharField(max_length=10, choices=MODE_CHOICES, blank=True, null=True)
     isolation_date = models.DateTimeField(blank=True,  null=True)
-    
+    allowed_vlans = models.ManyToManyField(
+        'VLAN',
+        blank=True,
+        related_name='allowed_interfaces'
+    )
+
     def clean(self):
         if self.mode and not self.vlan:
             raise ValidationError("VLAN must be selected when mode is specified")
         if self.vlan and self.vlan.device_id != self.device_id:
             raise ValidationError("The selected VLAN does not belong to the same Device")
+        # New validation for allowed_vlans based on mode
+        if self.mode == 'access':
+            if self.allowed_vlans.exists():
+                raise ValidationError("Allowed VLANs cannot be set for access mode interfaces")
+        elif self.mode == 'trunk':
+            if not self.allowed_vlans.exists():
+                raise ValidationError("At least one VLAN must be allowed for trunk mode interfaces")
+        # For trunk interfaces, ensure native VLAN is in allowed list
+        if self.mode == 'trunk' and self.vlan:
+            if not self.allowed_vlans.filter(pk=self.vlan.pk).exists():
+                raise ValidationError("Native VLAN must be included in the allowed VLANs list for trunk interfaces")
     
     def save(self, *args, **kwargs):
         if self.pk:

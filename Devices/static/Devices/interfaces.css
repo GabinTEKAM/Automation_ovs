@@ -1,514 +1,471 @@
-/* ================================
-   🔹 VLAN ASSIGNMENT INTERFACE STYLING
-   ================================ */
+/* =========================================================
+   Core overflow/stacking fixes for dropdowns
+   ========================================================= */
 
-/* Card Styling */
+/* Ensure dropdown menus are not clipped by table */
+table, tbody, tr, td, th {
+  overflow: visible !important;
+}
+
+/* Prevent rows from creating stacking contexts on hover */
+.table-hover tbody tr:hover {
+  transform: none !important;
+  /* keep your visual hover bg if you want; set above/below */
+}
+
+/* Keep cell transforms off */
+#interfaceTable td, #interfaceTable th {
+  transform: none !important;
+  will-change: auto !important;
+}
+
+/* Isolate z-index to the table area */
+#interfaceTable { isolation: isolate; }
+
+/* Rows are positionable; raise the active one */
+#interfaceTable tbody tr { position: relative; }
+#interfaceTable tbody tr.row-has-open-dropdown { z-index: 10000; }
+
+/* Interface container (single declaration) */
+.interface-manager-container {
+  position: relative;
+  z-index: 1;
+}
+
+/* =========================================================
+   🔹 VLAN ASSIGNMENT INTERFACE STYLING
+   ========================================================= */
+
 .card {
-    border: none;
-    border-radius: 12px;
-    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
-    margin-bottom: 1.5rem;
+  position: relative;
+  border: none;
+  border-radius: 12px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+  margin-bottom: 1.5rem;
+  z-index: 1;
 }
 
 .card-header {
-    background: linear-gradient(135deg, #1a2a6c, #2b5876, #4e4376);
-    color: white !important;
-    border-radius: 12px 12px 0 0 !important;
-    padding: 1rem 1.5rem;
-    font-weight: 600;
-    border: none;
+  background: linear-gradient(135deg, #1a2a6c, #2b5876, #4e4376);
+  color: white !important;
+  border-radius: 12px 12px 0 0 !important;
+  padding: 1rem 1.5rem;
+  font-weight: 600;
+  border: none;
 }
 
 .card-header h5 {
-    margin: 0;
-    display: flex;
-    align-items: center;
-    color: white !important;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  color: white !important;
 }
 
 .card-header h5 i {
-    margin-right: 0.5rem;
-    color: white !important;
+  margin-right: 0.5rem;
+  color: white !important;
 }
 
-.card-body {
-    padding: 1.5rem;
-}
+.card-body { padding: 1.5rem; }
 
 .card-footer {
-    border-radius: 0 0 12px 12px;
-    border-top: 1px solid rgba(0, 0, 0, 0.125);
+  border-radius: 0 0 12px 12px;
+  border-top: 1px solid rgba(0, 0, 0, 0.125);
 }
 
 /* Table Styling */
 .table {
-    border-collapse: separate;
-    border-spacing: 0;
-    width: 100%;
-    margin-bottom: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  margin-bottom: 0;
+  position: static;
+}
+
+.table-responsive {
+  position: relative;
+  z-index: 1;
 }
 
 .table th {
-    background: rgba(26, 42, 108, 0.1);
-    padding: 1rem 0.75rem;
-    font-weight: 600;
-    border-bottom: 2px solid #dee2e6;
-    color: var(--primary-color);
-    white-space: nowrap;
-    vertical-align: middle;
+  background: rgba(26, 42, 108, 0.1);
+  padding: 1rem 0.75rem;
+  font-weight: 600;
+  border-bottom: 2px solid #dee2e6;
+  color: var(--primary-color);
+  white-space: nowrap;
+  vertical-align: middle;
 }
 
 .table td {
-    padding: 1rem 0.75rem;
-    vertical-align: middle;
-    border-bottom: 1px solid #dee2e6;
+  position: static !important; /* allow dropdown to overflow */
+  padding: 1rem 0.75rem;
+  vertical-align: middle;
+  border-bottom: 1px solid #dee2e6;
 }
 
 .table-hover tbody tr:hover {
-    background-color: rgba(26, 42, 108, 0.05);
-    transition: all 0.2s ease;
+  background-color: rgba(26, 42, 108, 0.05);
+  transition: all 0.2s ease;
 }
 
 /* Form Controls */
 .form-control, .form-select {
-    border-radius: 8px;
-    padding: 0.75rem 1rem;
-    border: 2px solid #e9ecef;
-    transition: all 0.3s ease;
-    font-size: 0.9rem;
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  border: 2px solid #e9ecef;
+  transition: all 0.3s ease;
+  font-size: 0.9rem;
 }
 
 .form-control:focus, .form-select:focus {
-    border-color: var(--primary-color);
-    box-shadow: 0 0 0 0.2rem rgba(26, 42, 108, 0.25);
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 0.2rem rgba(26, 42, 108, 0.25);
 }
 
 .form-label {
-    font-weight: 600;
-    color: var(--primary-color);
-    margin-bottom: 0.5rem;
+  font-weight: 600;
+  color: var(--primary-color);
+  margin-bottom: 0.5rem;
 }
 
 /* Compact Select Styling */
 .compact-select {
-    max-height: 38px;
-    font-size: 0.875rem;
-    padding: 0.5rem 0.75rem;
+  max-height: 38px;
+  font-size: 0.875rem;
+  padding: 0.5rem 0.75rem;
 }
 
-/* ================================
-   🔹 CHECKBOX DROPDOWN STYLING - IMPROVED
-   ================================ */
+/* =========================================================
+   🔹 CHECKBOX DROPDOWN STYLING
+   ========================================================= */
 
-/* Dropdown Container */
+/* Dropdown wrapper */
 .dropdown {
-    position: relative;
-    display: inline-block;
-    z-index: 1;
+  position: relative;
+  display: inline-block;
+  z-index: 1;
 }
 
-/* Dropdown Button */
+/* Dropdown button */
 .dropdown-toggle.compact-select {
-    padding: 0.5rem 0.75rem;
-    font-size: 0.875rem;
-    min-width: 160px;
-    text-align: left;
-    border: 2px solid #e9ecef;
-    border-radius: 8px;
-    background-color: white;
-    transition: all 0.3s ease;
-    cursor: pointer;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  min-width: 160px;
+  text-align: left;
+  border: 2px solid #e9ecef;
+  border-radius: 8px;
+  background-color: white;
+  transition: all 0.3s ease;
+  cursor: pointer;
 }
 
 .dropdown-toggle.compact-select:not(:disabled):hover {
-    border-color: var(--primary-color);
-    background-color: #f8f9fa;
+  border-color: var(--primary-color);
+  background-color: #f8f9fa;
 }
 
 .dropdown-toggle.compact-select:focus {
-    border-color: var(--primary-color);
-    box-shadow: 0 0 0 0.2rem rgba(26, 42, 108, 0.25);
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 0.2rem rgba(26, 42, 108, 0.25);
 }
 
 .dropdown-toggle.compact-select:disabled {
-    background-color: #e9ecef;
-    color: #6c757d;
-    cursor: not-allowed;
+  background-color: #e9ecef;
+  color: #6c757d;
+  cursor: not-allowed;
 }
-.dropdown:hover .vlan-checkbox-dropdown {
-    display: block;
-}
-
 
 .dropdown-toggle.compact-select::after {
-    float: right;
-    margin-top: 0.5rem;
-    border-width: 0.3em;
+  float: right;
+  margin-top: 0.5rem;
+  border-width: 0.3em;
 }
 
-/* Selected Count Display */
+/* Selected count in button */
 .selected-count {
-    display: inline-block;
-    max-width: 120px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-weight: 500;
-    color: var(--primary-color);
+  display: inline-block;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  color: var(--primary-color);
 }
 
-/* Dropdown Menu */
-/* Force dropdowns to render above table cells */
+/* Actual dropdown menu (ANCHORS TO BUTTON) */
 .vlan-checkbox-dropdown {
-    position: absolute !important;
-    top: 100% !important;
-    left: 0 !important;
-    min-width: 300px;
-    max-width: 350px;
-    max-height: 400px;
-    overflow: hidden;
-    border: 2px solid #e9ecef;
-    border-radius: 12px;
-    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.25);
-    background: white;
-    z-index: 9999 !important; /* <-- pushes it above everything */
+  position: absolute;   /* stays stuck to the button */
+  top: 100%;            /* default: open below */
+  left: 0;
+  display: none;        /* JS toggles to block */
+  min-width: 300px;
+  max-width: 350px;
+  max-height: 400px;    /* safety net */
+  overflow: hidden;
+  border: 2px solid #e9ecef;
+  border-radius: 12px;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.25);
+  background: white;
+  z-index: 2147483647;  /* above everything */
+  will-change: top, left, transform;
 }
 
-/* Dropdown Header */
+/* Dropdown header */
 .vlan-checkbox-header {
-    background: linear-gradient(135deg, #f8f9fa, #e9ecef);
-    border-bottom: 1px solid #dee2e6;
-    padding: 1rem;
-    position: sticky;
-    top: 0;
-    z-index: 1;
+  background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+  border-bottom: 1px solid #dee2e6;
+  padding: 1rem;
+  position: sticky;
+  top: 0;
+  z-index: 1;
 }
 
 .vlan-checkbox-header h6 {
-    font-weight: 600;
-    color: var(--primary-color);
-    margin-bottom: 0.75rem;
-    font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--primary-color);
+  margin-bottom: 0.75rem;
+  font-size: 0.9rem;
 }
 
-.vlan-checkbox-header .d-flex {
-    gap: 0.5rem;
-}
+.vlan-checkbox-header .d-flex { gap: 0.5rem; }
 
 .vlan-checkbox-header .btn {
-    padding: 0.25rem 0.5rem;
-    font-size: 0.75rem;
-    border-radius: 6px;
-    flex: 1;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.75rem;
+  border-radius: 6px;
+  flex: 1;
 }
 
-/* Checkbox List */
+/* Scrollable list */
 .vlan-checkbox-list {
-    max-height: 300px;
-    overflow-y: auto;
-    padding: 0.5rem;
+  max-height: 300px;     /* JS can override to “6 items” rule */
+  overflow-y: auto;
+  padding: 0.5rem;
 }
 
-.vlan-checkbox-list::-webkit-scrollbar {
-    width: 6px;
+/* Compact row height & vars */
+:root {
+  --vlan-item-height: 36px;         /* compact row height */
+  --vlan-max-visible-items: 6;      /* scroll after 6 items */
 }
 
-.vlan-checkbox-list::-webkit-scrollbar-track {
-    background: #f1f1f1;
-    border-radius: 3px;
-}
-
-.vlan-checkbox-list::-webkit-scrollbar-thumb {
-    background: #c1c1c1;
-    border-radius: 3px;
-}
-
-.vlan-checkbox-list::-webkit-scrollbar-thumb:hover {
-    background: #a8a8a8;
-}
-
-/* Checkbox Items - IMPROVED VISIBILITY */
 .vlan-checkbox-item {
-    padding: 0.75rem;
-    margin: 0.125rem 0;
-    border-radius: 6px;
-    transition: all 0.2s ease;
-    border: 1px solid transparent;
-    display: flex;
-    align-items: center;
-    cursor: pointer;
-    position: relative;
+  padding: 0.25rem 0.5rem !important;
+  min-height: var(--vlan-item-height);
+  margin: 0.125rem 0;
+  border-radius: 6px;
+  transition: all 0.2s ease;
+  border: 1px solid transparent;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  position: relative;
 }
 
 .vlan-checkbox-item:hover {
-    background-color: rgba(26, 42, 108, 0.05);
-    border-color: rgba(26, 42, 108, 0.1);
+  background-color: rgba(26, 42, 108, 0.05);
+  border-color: rgba(26, 42, 108, 0.1);
 }
 
 .vlan-checkbox-item.native-vlan-item {
-    background-color: rgba(40, 167, 69, 0.08);
-    border: 1px solid rgba(40, 167, 69, 0.2);
+  background-color: rgba(40, 167, 69, 0.08);
+  border: 1px solid rgba(40, 167, 69, 0.2);
 }
 
-/* Custom Checkbox Styling */
-.vlan-checkbox {
-    display: none; /* Hide the actual checkbox */
-}
+/* Checkbox visuals */
+.vlan-checkbox { display: none; }
 
 .vlan-checkbox-label {
-    display: flex;
-    align-items: center;
-    cursor: pointer;
-    width: 100%;
-    margin: 0;
-    padding: 0;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  width: 100%;
+  margin: 0;
+  padding: 0.125rem 0;
 }
 
 .checkbox-custom {
-    width: 20px;
-    height: 20px;
-    border: 2px solid #6c757d;
-    border-radius: 4px;
-    margin-right: 12px;
-    position: relative;
-    transition: all 0.2s ease;
-    flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  border: 2px solid #6c757d;
+  border-radius: 4px;
+  margin-right: 12px;
+  position: relative;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
 }
 
 .vlan-checkbox:checked + .vlan-checkbox-label .checkbox-custom {
-    background-color: var(--primary-color);
-    border-color: var(--primary-color);
+  background-color: var(--primary-color);
+  border-color: var(--primary-color);
 }
 
 .vlan-checkbox:checked + .vlan-checkbox-label .checkbox-custom::after {
-    content: '';
-    position: absolute;
-    left: 6px;
-    top: 2px;
-    width: 6px;
-    height: 10px;
-    border: solid white;
-    border-width: 0 2px 2px 0;
-    transform: rotate(45deg);
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 2px;
+  width: 6px;
+  height: 10px;
+  border: solid white;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
 }
 
 .vlan-checkbox:disabled + .vlan-checkbox-label {
-    cursor: not-allowed;
-    opacity: 0.6;
+  cursor: not-allowed;
+  opacity: 0.6;
 }
 
 .vlan-checkbox:disabled + .vlan-checkbox-label .checkbox-custom {
-    background-color: #e9ecef;
-    border-color: #6c757d;
+  background-color: #e9ecef;
+  border-color: #6c757d;
 }
 
-/* VLAN Info Styling */
+/* VLAN info */
 .vlan-info {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 1;
 }
 
 .vlan-name {
-    font-weight: 500;
-    color: #495057;
-    font-size: 0.875rem;
+  font-weight: 500;
+  color: #495057;
+  font-size: 0.875rem;
 }
 
 .vlan-id {
-    color: #6c757d;
-    font-size: 0.8rem;
-    font-weight: 600;
-    margin-left: 8px;
+  color: #6c757d;
+  font-size: 0.8rem;
+  font-weight: 600;
+  margin-left: 8px;
 }
 
 .native-badge {
-    background: linear-gradient(135deg, #28a745, #20c997);
-    color: white;
-    padding: 0.2rem 0.5rem;
-    border-radius: 12px;
-    font-size: 0.7rem;
-    font-weight: 600;
-    margin-left: auto;
+  background: linear-gradient(135deg, #28a745, #20c997);
+  color: white;
+  padding: 0.2rem 0.5rem;
+  border-radius: 12px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  margin-left: auto;
 }
 
-/* ================================
-   🔹 ACCESS MODE DISPLAY STYLING
-   ================================ */
+/* =========================================================
+   🔹 ACCESS MODE DISPLAY
+   ========================================================= */
 
 .access-mode-display {
-    padding: 0.75rem 0.5rem;
-    text-align: center;
-    background-color: #f8f9fa;
-    border-radius: 6px;
-    border: 1px solid #e9ecef;
-    min-height: 38px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    cursor: not-allowed;
+  padding: 0.75rem 0.5rem;
+  text-align: center;
+  background-color: #f8f9fa;
+  border-radius: 6px;
+  border: 1px solid #e9ecef;
+  min-height: 38px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  cursor: not-allowed;
 }
 
 .access-mode-display .text-muted {
-    font-size: 0.875rem;
-    font-weight: 500;
-    color: #6c757d !important;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #6c757d !important;
 }
 
 .access-mode-display .small {
-    font-size: 0.75rem;
-    margin-top: 0.125rem;
-    color: #6c757d !important;
+  font-size: 0.75rem;
+  margin-top: 0.125rem;
+  color: #6c757d !important;
 }
 
-/* ================================
+/* =========================================================
    🔹 STATUS AND BADGES
-   ================================ */
+   ========================================================= */
 
-/* Status Cell */
 .status-cell {
-    min-width: 180px;
-    text-align: center;
+  min-width: 180px;
+  text-align: center;
 }
 
-/* Badge Styling */
 .badge {
-    padding: 0.5em 0.8em;
-    border-radius: 20px;
-    font-weight: 500;
-    font-size: 0.8rem;
+  padding: 0.5em 0.8em;
+  border-radius: 20px;
+  font-weight: 500;
+  font-size: 0.8rem;
 }
 
-.bg-success { 
-    background: linear-gradient(135deg, #28a745, #20c997) !important; 
-}
-
-.bg-warning { 
-    background: linear-gradient(135deg, #ffc107, #fd7e14) !important; 
-}
-
-.bg-danger { 
-    background: linear-gradient(135deg, #dc3545, #e83e8c) !important; 
-}
-
-.bg-secondary { 
-    background: linear-gradient(135deg, #6c757d, #868e96) !important; 
-}
-
-.bg-primary { 
-    background: linear-gradient(135deg, #1a2a6c, #4e4376) !important; 
-}
-
-.bg-info { 
-    background: linear-gradient(135deg, #17a2b8, #6f42c1) !important; 
-}
+.bg-success  { background: linear-gradient(135deg, #28a745, #20c997) !important; }
+.bg-warning  { background: linear-gradient(135deg, #ffc107, #fd7e14) !important; }
+.bg-danger   { background: linear-gradient(135deg, #dc3545, #e83e8c) !important; }
+.bg-secondary{ background: linear-gradient(135deg, #6c757d, #868e96) !important; }
+.bg-primary  { background: linear-gradient(135deg, #1a2a6c, #4e4376) !important; }
+.bg-info     { background: linear-gradient(135deg, #17a2b8, #6f42c1) !important; }
 
 /* Modification Indicator */
-.badge.bg-info {
-    border: 2px solid #17a2b8;
-}
-
+.badge.bg-info { border: 2px solid #17a2b8; }
 .fa-edit.text-warning {
-    color: #ffc107 !important;
-    font-size: 0.9rem;
+  color: #ffc107 !important;
+  font-size: 0.9rem;
 }
 
-/* ================================
-   🔹 TRUNK CONFIGURATION STYLING - FIXED ALIGNMENT
-   ================================ */
+/* =========================================================
+   🔹 TRUNK CONFIGURATION
+   ========================================================= */
 
 .trunk-configuration {
-    background: linear-gradient(90deg, rgba(23, 162, 184, 0.03) 0%, rgba(23, 162, 184, 0.01) 4px, transparent 4px);
-    position: relative;
+  background: linear-gradient(90deg, rgba(23, 162, 184, 0.03) 0%, rgba(23, 162, 184, 0.01) 4px, transparent 4px);
+  position: relative;
 }
 
 .trunk-configuration:hover {
-    background: linear-gradient(90deg, rgba(23, 162, 184, 0.08) 0%, rgba(23, 162, 184, 0.03) 4px, transparent 4px);
+  background: linear-gradient(90deg, rgba(23, 162, 184, 0.08) 0%, rgba(23, 162, 184, 0.03) 4px, transparent 4px);
 }
 
-/* ================================
-   🔹 RESPONSIVE DESIGN
-   ================================ */
+/* =========================================================
+   🔹 RESPONSIVE
+   ========================================================= */
 
 @media (max-width: 1200px) {
-    .table {
-        font-size: 0.9rem;
-    }
-    
-    .vlan-checkbox-dropdown {
-        min-width: 280px;
-        max-width: 320px;
-    }
-    
-    .dropdown-toggle.compact-select {
-        min-width: 140px;
-    }
+  .table { font-size: 0.9rem; }
+  .vlan-checkbox-dropdown { min-width: 280px; max-width: 320px; }
+  .dropdown-toggle.compact-select { min-width: 140px; }
 }
 
 @media (max-width: 992px) {
-    .table-responsive {
-        overflow-x: auto;
-    }
-    
-    .table {
-        min-width: 800px;
-    }
-    
-    .card-body {
-        padding: 1rem;
-    }
-    
-    .vlan-checkbox-dropdown {
-        position: fixed !important;
-        left: 50% !important;
-        transform: translateX(-50%) !important;
-        top: 20% !important;
-        width: 90vw !important;
-        max-width: 400px !important;
-    }
+  .table-responsive { overflow-x: auto; }
+  .table { min-width: 800px; }
+  .card-body { padding: 1rem; }
+  /* NOTE: We do NOT force position:fixed here to keep the menu anchored to the button */
 }
 
 @media (max-width: 768px) {
-    .table th, .table td {
-        padding: 0.75rem 0.5rem;
-    }
-    
-    .btn {
-        padding: 0.5rem 0.75rem;
-        font-size: 0.875rem;
-    }
-    
-    .vlan-checkbox-header .btn {
-        font-size: 0.7rem;
-        padding: 0.2rem 0.4rem;
-    }
-    
-    .vlan-name {
-        font-size: 0.8rem;
-    }
-    
-    .vlan-id {
-        font-size: 0.75rem;
-    }
+  .table th, .table td { padding: 0.75rem 0.5rem; }
+  .btn { padding: 0.5rem 0.75rem; font-size: 0.875rem; }
+
+  .vlan-checkbox-header .btn {
+    font-size: 0.7rem;
+    padding: 0.2rem 0.4rem;
+  }
+
+  .vlan-name { font-size: 0.8rem; }
+  .vlan-id   { font-size: 0.75rem; }
+
+  /* Optional: widen the dropdown on very small screens without detaching */
+  .vlan-checkbox-dropdown {
+    min-width: 85vw;
+    max-width: 90vw;
+  }
 }
 
 @media (max-width: 576px) {
-    .card-header {
-        padding: 0.75rem 1rem;
-    }
-    
-    .card-header h5 {
-        font-size: 1.1rem;
-    }
-    
-    .status-cell {
-        min-width: 150px;
-    }
-    
-    .badge {
-        font-size: 0.75rem;
-        padding: 0.4em 0.6em;
-    }
+  .card-header { padding: 0.75rem 1rem; }
+  .card-header h5 { font-size: 1.1rem; }
+  .status-cell { min-width: 150px; }
+  .badge { font-size: 0.75rem; padding: 0.4em 0.6em; }
 }

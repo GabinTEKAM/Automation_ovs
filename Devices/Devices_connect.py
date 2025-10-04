@@ -41,6 +41,7 @@ class TemplateLoader:
         template_path = f"{vendor}/{template_name}.j2"
         try:
             template = self.env.get_template(template_path)
+            print(f"Rendering template: {template_path} with context: {context}")
         except Exception as e:
             raise FileNotFoundError(f"Template {template_path} not found") from e
         return template.render(**context).splitlines()
@@ -242,22 +243,20 @@ class NetworkDevice:
         :param mapping_dict: Dict[str, int] - Keys are interface names, values are VLAN IDs
         """
         print("Mapping list for VLAN trunk assignment:", mapping_list)
-        # mapping_list is a list of dicts: [{'interface_name': ..., 'vlan_id': ..., 'vlan_native': ...}, ...]
+        # mapping_list is a list of dicts: [{'interface_name': ..., 'vlan_native': ..., 'allowed_vlans': [...]}, ...]
         context = {
             'interface_vlan_mapping': mapping_list
         }
-        print("Context for VLAN trunk assignment:", context)
         try:
             commands = self.template_loader.render(
                 self.device_type,
                 'assign_vlan_trunk',
                 context
             )
-            print("Commands to be sent:", commands)
             self._send_commands(commands)
         except Exception as e:
             for mapping in mapping_list:
-                print(f"Failed to assign VLAN {mapping['vlan_id']} to {mapping['interface_name']}: {str(e)}")
+                print(f"Failed to assign VLAN {mapping['vlan_native']} to {mapping['interface_name']}: {str(e)}")
             raise
         
     @staticmethod

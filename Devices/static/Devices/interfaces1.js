@@ -129,7 +129,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // 🔹 INTERFACE MANAGEMENT
     // ================================
     async function loadDeviceInterfaces() {
-        const { deviceSelect, interfaceConfigCard, interfaceIsolatedCard } = elements;
+        const { deviceSelect } = elements;
         state.currentDevice = deviceSelect.value;
 
         try {
@@ -236,16 +236,16 @@ document.addEventListener('DOMContentLoaded', function() {
                 <tr data-interface-id="${intf.id}" class="${isTrunk ? 'trunk-configuration' : ''}">
                     <td class="fw-bold">${intf.interface_name}</td>
                     <td>
-                        <select class="form-select mode-select compact-select">
+                        <select class="form-select mode-select compact-select" id ="modeSelect_${intf.id}" name="mode_${intf.id}">
                             <option value="">-- Seleziona Mode --</option>
                             <option value="access" ${intf.mode === 'access' ? 'selected' : ''}>Access</option>
                             <option value="trunk" ${intf.mode === 'trunk' ? 'selected' : ''}>Trunk</option>
                         </select>
                     </td>
                     <td>
-                        <select class="form-select native-vlan-select compact-select">
+                        <select class="form-select native-vlan-select compact-select" id="nativeVlanSelect_${intf.id}" name="native_vlan_${intf.id}" ${isTrunk ? 'disabled' : ''}>
                             <option value="">-- VLAN Nativa --</option>
-                            ${generateVlanOptions(currentVlan)}
+                            ${generateVlanOptions(isTrunk ? '' : currentVlan)}
                         </select>
                     </td>
                     <td>
@@ -301,13 +301,13 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function generateVlanCheckboxes(interfaceId, currentVlan, allowedVlans) {
         return Object.entries(state.vlans).map(([key, value]) => {
-            const isSelected = allowedVlans.includes(key);
+            const isSelected = allowedVlans.includes(Number(key));
             const isNative = currentVlan === String(key);
             const uniqueId = `vlan-${interfaceId}-${key}`;
             
             return `
                 <div class="vlan-checkbox-item ${isNative ? 'native-vlan-item' : ''}">
-                    <input class="vlan-checkbox" type="checkbox" 
+                    <input class="vlan-checkbox" type="checkbox" name="vlan_${interfaceId}_${key}"
                            value="${key}" id="${uniqueId}" ${isSelected ? 'checked' : ''}
                            >
                     <label class="vlan-checkbox-label" for="${uniqueId}" onclick="event.stopPropagation()">
@@ -363,7 +363,20 @@ document.addEventListener('DOMContentLoaded', function() {
                     // Clear allowed VLANs when switching to access
                     if (!isTrunk) {
                         state.interfaces[interfaceIndex].allowed_vlans = [];
+                    } else {
+                        // Clear native VLAN when switching to trunk
+                        state.interfaces[interfaceIndex].vlan = '';
                     }
+                }
+                
+                // Handle native VLAN select based on mode
+                if (isTrunk) {
+                    // Trunk mode: disable and clear native VLAN
+                    nativeSelect.disabled = true;
+                    nativeSelect.value = '';
+                } else {
+                    // Access mode: enable native VLAN
+                    nativeSelect.disabled = false;
                 }
                 
                 // Update row styling
@@ -400,10 +413,8 @@ document.addEventListener('DOMContentLoaded', function() {
                         </div>
                     `;
                     
-                    // Auto-configure allowed VLANs for trunk
-                    if (nativeSelect.value) {
-                        autoConfigureTrunkVlans(row);
-                    }
+                    // Auto-configure allowed VLANs for trunk (select all VLANs)
+                    autoConfigureTrunkVlans(row);
                     
                     // Reattach event listeners for the new dropdown
                     attachDropdownListenersToRow(row);
@@ -433,15 +444,16 @@ document.addEventListener('DOMContentLoaded', function() {
                 const isTrunk = row.querySelector('.mode-select').value === 'trunk';
                 const interfaceId = row.getAttribute('data-interface-id');
                 
+                // Skip processing for trunk interfaces (native VLAN should be disabled)
+                if (isTrunk) {
+                    return;
+                }
+                
                 // Update interface state with new native VLAN
                 const interfaceIndex = state.interfaces.findIndex(intf => intf.id == interfaceId);
                 if (interfaceIndex !== -1) {
                     state.interfaces[interfaceIndex].vlan = this.value;
                     state.interfaces[interfaceIndex].modified = true;
-                }
-                
-                if (isTrunk) {
-                    updateVlanCheckboxes(row);
                 }
                 
                 updateRowStatus(row);
@@ -514,23 +526,183 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    // Global function for dropdown toggle
-    window.toggleDropdown = function(button) {
+    // Global function for dropdown toggle (anchored absolute; dynamic up/center/down; safe fallback)
+    window.toggleDropdown = function (button) {
+        const menu = button.nextElementSibling;
+        if (!menu || !menu.classList.contains('vlan-checkbox-dropdown')) return;
+
+        // Toggle close if the same menu is open
+        if (menu.style.display === 'block') {
+            menu.style.display = 'none';
+            const row0 = button.closest('tr');
+            if (row0) row0.classList.remove('row-has-open-dropdown');
+            return;
+        }
+
+        // Close others
         closeAllDropdowns();
-        const dropdown = button.nextElementSibling;
-        if (dropdown && dropdown.classList.contains('vlan-checkbox-dropdown')) {
-            dropdown.style.display = dropdown.style.display === 'none' ? 'block' : 'none';
+
+        // Open (but invisible) so we can measure its height
+        menu.style.display = 'block';
+        menu.style.visibility = 'hidden';
+        
+        // Reset any previous height constraints before measuring
+        menu.style.maxHeight = '';
+        menu.style.overflowY = '';
+
+        // Ensure we're anchored to the button container (absolute)
+        menu.style.position = 'absolute';
+        menu.style.left = '0px';   // align with button
+        menu.style.bottom = '';    // clear any leftovers
+        menu.style.top = '';       // we'll set a numeric top
+
+        // Measurements
+        const vh   = window.innerHeight;
+        const btnR = button.getBoundingClientRect();
+        const menuH = menu.offsetHeight;
+        const btnH  = button.offsetHeight;
+
+        // Decide vertical mode by viewport thirds
+        const midY = (btnR.top + btnR.bottom) / 2;
+        const topThird = vh / 3, bottomThird = 2 * vh / 3;
+
+        let topPx; // top relative to the .dropdown container (button’s parent)
+        if (midY < topThird) {
+            // Check if there's enough space below
+            const spaceBelow = vh - btnR.bottom;
+            if (spaceBelow >= menuH + 10) {
+                // open DOWN
+                topPx = btnH + 4;                 // ~ top:100% + 4px
+            } else {
+                // Limited space - constrain height and open down
+                topPx = btnH + 4;
+                const maxHeight = Math.max(spaceBelow - 20, 200);
+                menu.style.maxHeight = `${maxHeight}px`;
+                menu.style.overflowY = 'auto';
+            }
+        } else if (midY > bottomThird) {
+            // Check if there's enough space above
+            const spaceAbove = btnR.top;
+            if (spaceAbove >= menuH + 10) {
+                // open UP
+                topPx = -menuH - 4;               // menu sits above the button
+            } else {
+                // Limited space - constrain height and open up
+                const maxHeight = Math.max(spaceAbove - 20, 200);
+                menu.style.maxHeight = `${maxHeight}px`;
+                menu.style.overflowY = 'auto';
+                topPx = -maxHeight - 4;
+            }
+        } else {
+            // CENTER around the button - check available space
+            const spaceAbove = btnR.top;
+            const spaceBelow = vh - btnR.bottom;
+            
+            if (spaceBelow >= menuH + 10) {
+                topPx = btnH + 4;
+            } else if (spaceAbove >= menuH + 10) {
+                topPx = -menuH - 4;
+            } else if (spaceBelow > spaceAbove) {
+                // More space below
+                topPx = btnH + 4;
+                const maxHeight = Math.max(spaceBelow - 20, 200);
+                menu.style.maxHeight = `${maxHeight}px`;
+                menu.style.overflowY = 'auto';
+            } else {
+                // More space above
+                const maxHeight = Math.max(spaceAbove - 20, 200);
+                menu.style.maxHeight = `${maxHeight}px`;
+                menu.style.overflowY = 'auto';
+                topPx = -maxHeight - 4;
+            }
+        }
+
+        // Apply absolute coordinates
+        menu.style.top = `${topPx}px`;
+        menu.style.visibility = 'visible';
+
+        // Raise the row (visual)
+        const row = button.closest('tr');
+        if (row) row.classList.add('row-has-open-dropdown');
+
+        // If a scrollable ancestor clips the menu, fall back to fixed just for this open
+        const rect = menu.getBoundingClientRect();
+        const clipped = rect.top < 8 || rect.bottom > (vh - 8);
+        const hasClippingAncestor = (function () {
+            let el = menu.parentElement;
+            while (el && el !== document.body) {
+            const cs = getComputedStyle(el);
+            if (/(auto|hidden|scroll)/.test(cs.overflow + cs.overflowY + cs.overflowX)) return true;
+            el = el.parentElement;
+            }
+            return false;
+        })();
+
+        if (clipped && hasClippingAncestor) {
+            // Switch to fixed so it can escape the clipping container
+            menu.style.position = 'fixed';
+            // Compute viewport coords (down/up/center) similarly
+            let targetTop;
+            if (midY < topThird) {
+            targetTop = btnR.bottom + 4;
+            if (targetTop + menuH > vh - 8) targetTop = Math.max(8, btnR.top - menuH - 4);
+            } else if (midY > bottomThird) {
+            targetTop = Math.max(8, btnR.top - menuH - 4);
+            if (targetTop < 8) targetTop = Math.min(vh - menuH - 8, btnR.bottom + 4);
+            } else {
+            targetTop = Math.max(8, Math.min((vh - menuH) / 2, vh - menuH - 8));
+            }
+            menu.style.top = `${Math.round(targetTop)}px`;
+
+            // Keep it visually aligned with the button (clamp inside viewport)
+            let left = btnR.left;
+            const menuW = menu.offsetWidth, vw = window.innerWidth;
+            if (left + menuW > vw - 8) left = vw - menuW - 8;
+            if (left < 8) left = 8;
+            menu.style.left = `${Math.round(left)}px`;
+        }
+
+        // Cap list height at ~6 items (no page jump)
+        const list = menu.querySelector('.vlan-checkbox-list');
+        if (list) {
+            const items = list.querySelectorAll('.vlan-checkbox-item').length;
+            if (items > 6) {
+            const rowH = 36; // adjust if your row height differs
+            list.style.maxHeight = `${rowH * 6 + 8}px`;
+            list.style.overflowY = 'auto';
+            } else {
+            list.style.maxHeight = '';
+            list.style.overflowY = '';
+            }
         }
     };
 
-    // Close when clicking outside
-    document.addEventListener("click", function(event) {
-        if (!event.target.closest(".dropdown")) {
-            document.querySelectorAll('.vlan-checkbox-dropdown').forEach(dd => {
-                dd.style.display = "none";
-            });
-        }
-    });
+
+    // Enhanced close function
+    function closeAllDropdowns() {
+        document.querySelectorAll('.vlan-checkbox-dropdown').forEach(dropdown => {
+            dropdown.style.display = 'none';
+            // Reset any height constraints that were applied
+            dropdown.style.maxHeight = '';
+            dropdown.style.overflowY = '';
+        });
+        document.querySelectorAll('#interfaceTable tbody tr').forEach(tr => {
+            tr.classList.remove('row-has-open-dropdown');
+        });
+    }
+
+    // Update the existing closeAllDropdowns function
+    window.closeAllDropdowns = closeAllDropdowns;
+    window.addEventListener('scroll', closeAllDropdowns, true);
+    window.addEventListener('resize', closeAllDropdowns);
+
+
+    // ================================
+    // 🔹 UTILITY FUNCTIONS
+    // ================================
+    function showLoadingOverlay() {
+        elements.loadingOverlay.style.display = 'flex';
+    }
     function updateSelectedCount(element) {
         const dropdown = element.closest('.dropdown');
         const checkboxes = dropdown.querySelectorAll('.vlan-checkbox:checked');
@@ -545,14 +717,12 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function autoConfigureTrunkVlans(row) {
-        const nativeSelect = row.querySelector('.native-vlan-select');
-        const nativeVlan = nativeSelect.value;
         const dropdown = row.querySelector('.dropdown');
         const checkboxes = dropdown.querySelectorAll('.vlan-checkbox');
         
-        // Select all VLANs except the native one
+        // Select all VLANs for trunk mode (no native VLAN restrictions)
         checkboxes.forEach(checkbox => {
-            checkbox.checked = checkbox.value !== nativeVlan;
+            checkbox.checked = true;
         });
         
         updateSelectedCount(dropdown.querySelector('.dropdown-toggle'));
@@ -611,8 +781,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             }
             
-            // Update native VLAN from select, not from DB
-            const currentNativeVlan = nativeVlanSelect.value;
+            // Update native VLAN from select, but clear it for trunk mode
+            let currentNativeVlan = nativeVlanSelect.value;
+            if (modeSelect.value === 'trunk') {
+                currentNativeVlan = ''; // No native VLAN for trunk mode
+            }
             
             state.interfaces[interfaceIndex].mode = modeSelect.value;
             state.interfaces[interfaceIndex].vlan = currentNativeVlan;
@@ -656,13 +829,12 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         } else if (mode === 'trunk') {
             const badgeClass = isModified ? 'bg-info' : 'bg-primary';
-            const nativeInfo = vlan ? ` - Nativa: ${state.vlans[vlan]}` : '';
             
             // Get allowed VLANs count from state
             const allowedCount = interface?.allowed_vlans?.length || 0;
             const allowedInfo = allowedCount > 0 ? ` - ${allowedCount} consentite` : ' - Nessuna VLAN consentita';
             
-            statusHTML = `<span class="badge ${badgeClass}">Trunk${nativeInfo}${allowedInfo}</span>`;
+            statusHTML = `<span class="badge ${badgeClass}">Trunk${allowedInfo}</span>`;
         }
         
         // Add modification indicator
@@ -699,7 +871,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
         if (modal.dismissed || modal.buttonIndex !== 1) return;
 
-        const config = buildConfiguration();
+        const config = buildConfiguration(); 
+        console.log("Applying configuration:", config);
 
         try {
             showLoadingOverlay();
@@ -746,11 +919,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (i.mode === 'access') {
                     return i.vlan; // Must have native VLAN
                 } else if (i.mode === 'trunk') {
-                    return i.vlan && i.allowed_vlans.length > 0; // Must have native VLAN and at least one allowed VLAN
+                    return i.allowed_vlans.length > 0; // Must have at least one allowed VLAN (no native VLAN required)
                 }
                 return false;
             });
-
+        console.log("Valid interfaces to apply:", validInterfaces);
         return {
             device_id: state.currentDevice,
             interfaces: validInterfaces
@@ -769,15 +942,11 @@ document.addEventListener('DOMContentLoaded', function() {
                     errors.push(`Interfaccia ${intf.interface_name}: Seleziona una VLAN nativa per modalità Access`);
                 }
             } else if (intf.mode === 'trunk') {
-                if (intf.vlan && intf.allowed_vlans && intf.allowed_vlans.length > 0) {
+                // For trunk mode, only check that at least one VLAN is allowed (no native VLAN required)
+                if (intf.allowed_vlans && intf.allowed_vlans.length > 0) {
                     validRows++;
                 } else {
-                    if (!intf.vlan) {
-                        errors.push(`Interfaccia ${intf.interface_name}: Seleziona una VLAN nativa per modalità Trunk`);
-                    }
-                    if (!intf.allowed_vlans || intf.allowed_vlans.length === 0) {
-                        errors.push(`Interfaccia ${intf.interface_name}: Seleziona almeno una VLAN consentita per modalità Trunk`);
-                    }
+                    errors.push(`Interfaccia ${intf.interface_name}: Seleziona almeno una VLAN consentita per modalità Trunk`);
                 }
             }
         });
@@ -804,11 +973,10 @@ document.addEventListener('DOMContentLoaded', function() {
         
         if (interface.mode === 'trunk') {
             const allowedCount = interface.allowed_vlans ? interface.allowed_vlans.length : 0;
-            const nativeInfo = interface.vlan ? ` - Nativa: ${state.vlans[interface.vlan]}` : '';
             const allowedInfo = allowedCount > 0 ? ` - ${allowedCount} consentite` : ' - Nessuna VLAN consentita';
             const badgeClass = interface.modified ? 'bg-info' : 'bg-primary';
             
-            let status = `<span class="badge ${badgeClass}">Trunk${nativeInfo}${allowedInfo}</span>`;
+            let status = `<span class="badge ${badgeClass}">Trunk${allowedInfo}</span>`;
             if (interface.modified) {
                 status += ' <i class="fas fa-edit text-warning ms-1" title="Modificato"></i>';
             }

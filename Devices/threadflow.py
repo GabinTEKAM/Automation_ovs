@@ -2,7 +2,7 @@ import concurrent.futures
 from typing import List, Dict 
 from .flows_utils import access_interface_vlan, vlan_to_access_interface, trunk_interface_vlan, remove_vlan_flows 
 
-def configure_vlan_access_ports_parallel(node_id: str, access_ports: List[Dict], trunk_ports: List[str]) -> Dict:
+def configure_vlan_access_ports_parallel(node_id: str, access_ports: List[Dict], trunk_ports: List[str]=[]) -> Dict:
     """
     Configure multiple access ports for a VLAN in parallel
     access_ports: List of dicts [{"name": "eth1", "allowed_interfaces": ["eth2", "eth3"], "vlan_id": 100}, ...]

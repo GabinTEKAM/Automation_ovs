@@ -10,7 +10,7 @@ from .device_registrations_utils import collect_interfaces
 from Devices.Devices_connect import NetworkDevice 
 from  django.db.models import Prefetch
 from .models import Apparato, Interfacce, VLAN
-from .threadflow import configure_vlan_access_ports_parallel
+from .threadflow import configure_vlan_access_ports_parallel, configure_vlan_trunk_ports_parallel
 import json
 import csv
 from io import StringIO
@@ -137,16 +137,24 @@ class DeviceConfigAPI(View):
             for interface in config['interfaces']:
                 interface_obj = interface_map.get(interface['id'])
                 if interface_obj:
-                    # Update regular fields
-                    interface_obj.vlan_id = interface['vlan']
-                    interface_obj.mode = interface['mode']
-                    
-                    # Handle ManyToMany field
-                    allowed_vlan_ids = interface.get('allowed_vlans', [])
-                    if allowed_vlan_ids and isinstance(allowed_vlan_ids[0], str):
-                        allowed_vlan_ids = [int(vlan_id) for vlan_id in allowed_vlan_ids]
-                    
-                    interface_obj.allowed_vlans.set(allowed_vlan_ids)
+                    # Handle reset case (no mode selected)
+                    if not interface.get('mode') or interface['mode'] == '':
+                        # Reset interface - clear mode and vlan
+                        interface_obj.vlan_id = None
+                        interface_obj.mode = None
+                        interface_obj.allowed_vlans.clear()  # Clear all allowed VLANs
+                    else:
+                        # Update regular fields
+                        # For trunk mode, vlan can be null (no native VLAN)
+                        interface_obj.vlan_id = interface['vlan'] if interface.get('vlan') else None
+                        interface_obj.mode = interface['mode']
+                        
+                        # Handle ManyToMany field
+                        allowed_vlan_ids = interface.get('allowed_vlans', [])
+                        if allowed_vlan_ids and isinstance(allowed_vlan_ids[0], str):
+                            allowed_vlan_ids = [int(vlan_id) for vlan_id in allowed_vlan_ids]
+                        
+                        interface_obj.allowed_vlans.set(allowed_vlan_ids)
 
             # Bulk save all objects (except ManyToMany which is already handled)
             Interfacce.objects.bulk_update(
@@ -155,7 +163,7 @@ class DeviceConfigAPI(View):
             )
             
             device = Apparato.objects.get(id=config['device_id']) 
-            access_interfaces, trunk_interfaces = [], []
+            access_interfaces, trunk_interfaces, reset_interfaces = [], [], []
             for interface in config['interfaces']:
                 if interface['mode'] == 'access':
                     access_interfaces.append({
@@ -166,8 +174,15 @@ class DeviceConfigAPI(View):
                     trunk_interfaces.append({
                         'interface_name': interface['interface_name'],
                         'allowed_vlans': [VLAN.objects.get(id = int(vlan_id)).vlan_number for vlan_id in interface['allowed_vlans']],
-                        'vlan_native': VLAN.objects.get(id = int(interface['vlan'])).vlan_number
+                        'vlan_native': VLAN.objects.get(id = int(interface['vlan'])).vlan_number if interface.get('vlan') else None
                     })
+                elif not interface['mode'] or interface['mode'] == '':
+                    # Reset interface - set to default VLAN 1 for SSH devices
+                    reset_interfaces.append({
+                        'interface_name': interface['interface_name']
+                    })
+            
+            print(f"Processing: {len(access_interfaces)} access, {len(trunk_interfaces)} trunk, {len(reset_interfaces)} reset interfaces")
             if device.protocol == "SSH":
             # Connect to device and apply configuration
                 netmiko_params = { 
@@ -179,71 +194,129 @@ class DeviceConfigAPI(View):
                 }
                 connection = NetworkDevice(netmiko_params)
                 connection.assign_interf_vlan_access(access_interfaces)
-                connection.assign_interf_vlan_trunk(trunk_interfaces) 
+                connection.assign_interf_vlan_trunk(trunk_interfaces)
+                
+                # Handle reset interfaces - set to default VLAN 1 (access mode)
+                if reset_interfaces:
+                    print(f"Resetting {len(reset_interfaces)} interfaces to default VLAN 1")
+                    reset_access_interfaces = []
+                    for reset_intf in reset_interfaces:
+                        reset_access_interfaces.append({
+                            'interface_name': reset_intf['interface_name'],
+                            'vlan_id': 1  # Default VLAN
+                        })
+                    connection.assign_interf_vlan_access(reset_access_interfaces) 
             else:
-
                 # For ODL managed devices, find node_id
                 node_id = f"openflow:{device.datapath_id}"
-                if not node_id: 
-                    raise ValidationError(f"Node not found for device {device.ip_address}")
-                # Apply configuration via ODL 
-                # Get all VLANs with prefetched interfaces
-                vlans = VLAN.objects.filter(device=device).prefetch_related(
+                if not device.datapath_id: 
+                    raise ValidationError(f"Node datapath_id not found for device {device.ip_address}")
+                
+                # Apply configuration via ODL flows
+                print(f"Configuring OpenFlow device {node_id}")
+                # Note: Reset interfaces (mode=None) are handled automatically by the flow removal
+                # process in the parallel configuration functions. No new flows are applied to them.
+                
+                # Get current VLAN-interface mapping for the device after database update
+                vlans = VLAN.objects.filter(device=device).exclude(vlan_description="security").prefetch_related(
                     Prefetch('interfaces', queryset=Interfacce.objects.filter(device=device, is_isolated=False)),
                     Prefetch('allowed_interfaces', queryset=Interfacce.objects.filter(device=device, is_isolated=False))
                 )
 
+                # Build complete VLAN to interface mapping
                 vlan_interface_mapping = {}
                 for vlan in vlans:
                     associated_interfaces = []
                     
-                    # Interfaces where this VLAN is the main vlan (access or native in trunk)
+                    # Interfaces where this VLAN is the main/native VLAN (access mode )
                     for interface in vlan.interfaces.all():
                         associated_interfaces.append({
                             'id': interface.id,
                             'interface': interface.interface_name,
+                            'mode': interface.mode
                         })
                     
                     # Interfaces where this VLAN is in allowed_vlans (trunk mode)
                     for interface in vlan.allowed_interfaces.all():
-                        if interface.mode == 'trunk':  # Only include trunk interfaces for allowed_vlans
+                        if interface.mode == 'trunk':
                             associated_interfaces.append({
                                 'id': interface.id,
                                 'interface': interface.interface_name,
-                                
+                                'mode': interface.mode
                             })
-                    # Merge and remove duplicates
+                    
+                    # Remove duplicates based on interface ID
                     unique_interfaces = {intf['id']: intf for intf in associated_interfaces}.values()
-                    vlan_interface_mapping[vlan.vlan_number] = list(unique_interfaces) 
+                    vlan_interface_mapping[vlan.vlan_number] = list(unique_interfaces)
 
                 print("VLAN to Interface Mapping:", vlan_interface_mapping)
-                access_ports = []
                 
-                # remove interface from other interfaces on this vlan
-                for vlan_id, interfaces in vlan_interface_mapping.items():
-                    if vlan_id != interface['vlan'] and interface['id'] in [intf['id'] for intf in interfaces]:
-                        all_interfaces = vlan_interface_mapping[vlan_id] 
-                        # Remove the interface from this vlan's list
-                        for interface in interfaces:
-                            remaining_interfaces = [intf['interface'] for intf in all_interfaces if intf['interface'] != interface['interface']]
-                            access_ports.append({'name': interface['interface'], 'vlan_id': vlan_id, "allowed_interfaces": remaining_interfaces})
+                # Prepare access port configurations
+                access_ports = []
+                for interface in access_interfaces:
+                    vlan_number = interface['vlan_id']
+                    interface_name = interface['interface_name']
+                    
+                    # Get all other interfaces on this VLAN for forwarding
+                    vlan_interfaces = vlan_interface_mapping.get(vlan_number, [])
+                    allowed_interfaces = [intf['interface'] for intf in vlan_interfaces 
+                                        if intf['interface'] != interface_name]
+                    
+                    access_ports.append({
+                        'name': interface_name,
+                        'vlan_id': vlan_number,
+                        'allowed_interfaces': allowed_interfaces
+                    })
+                
                 print("Access Ports to be configured:", access_ports)
 
-                # configure  trunk interfaces 
+                # Prepare trunk port configurations
                 trunk_ports = []
-                if trunk_interfaces:
-                    for  interface in trunk_interfaces:
-                        for vlan in interface['allowed_vlans']:
-                            ports =  [vlan_interface['interface'] for vlan_interface in vlan_interface_mapping.get(vlan, []) if vlan_interface['interface'] != interface['interface_name']]
-                            trunk_ports.append({'name': interface['interface_name'], 'vlan_id': vlan, "allowed_interfaces": ports, "vlan_id": interface['vlan_native']})
-
+                for interface in trunk_interfaces:
+                    interface_name = interface['interface_name']
+                    native_vlan = interface.get('vlan_native')  # May be None for trunk-only interfaces
+                    allowed_vlans = interface['allowed_vlans']
+                    
+                    # For each allowed VLAN, create a trunk configuration
+                    for vlan_number in allowed_vlans:
+                        vlan_interfaces = vlan_interface_mapping.get(vlan_number, [])
+                        allowed_interfaces = [intf['interface'] for intf in vlan_interfaces 
+                                            if intf['interface'] != interface_name]
                         
+                        trunk_ports.append({
+                            'name': interface_name,
+                            'vlan_id': vlan_number,
+                            'allowed_interfaces': allowed_interfaces
+                        })
+                
+                print("Trunk Ports to be configured:", trunk_ports)
 
+                # Apply configurations in parallel
+                results = {}
                 try:
-                    configure_vlan_access_ports_parallel(node_id, access_ports)
+                    if access_ports:
+                        print(f"Configuring {len(access_ports)} access ports...{access_ports}")
+                        access_results = configure_vlan_access_ports_parallel(node_id, access_ports)
+                        results['access'] = access_results
+                        
+                        if access_results['failed']:
+                            failed_ports = [f"{p['port']}: {p['error']}" for p in access_results['failed']]
+                            print(f"Failed access ports: {failed_ports}")
+                    
+                    if trunk_ports:
+                        print(f"Configuring {len(trunk_ports)} trunk port VLANs... {trunk_ports}")
+                        trunk_results = configure_vlan_trunk_ports_parallel(node_id, trunk_ports)
+                        results['trunk'] = trunk_results
+                        
+                        if trunk_results['failed']:
+                            failed_ports = [f"{p['port']}: {p['error']}" for p in trunk_results['failed']]
+                            print(f"Failed trunk ports: {failed_ports}")
+                    
+                    print(f"OpenFlow configuration results: {results}")
+                    
                 except Exception as e:
-                    print(f"Error configuring access ports: {e}")
-                    raise ValidationError(f"Error configuring access ports: {e}")
+                    print(f"Error configuring OpenFlow device: {e}")
+                    raise ValidationError(f"Error configuring OpenFlow device: {e}")
                 
             # If everything is successful, return success response
             print("Configuration applied successfully")

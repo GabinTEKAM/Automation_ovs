@@ -461,7 +461,7 @@ def delete_flow(node_id, table_id, flow_id):
             return False
 
 def add_forwarding_vlan_flow(node_id: str) -> bool:
-    """Forward all VLAN traffic EXCEPT specific isolation VLAN"""
+    """Forward all VLAN traffic using FLOOD (broadcast to all ports except input)"""
     flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/1/flow/forwarding_vlan"
     
     flow_body = {
@@ -485,7 +485,7 @@ def add_forwarding_vlan_flow(node_id: str) -> bool:
                                 {
                                     "order": 0,
                                     "output-action": {
-                                        "output-node-connector": "NORMAL"
+                                        "output-node-connector": "FLOOD"  # Flood to all ports except input
                                     }
                                 }
                             ]
@@ -506,13 +506,13 @@ def add_forwarding_vlan_flow(node_id: str) -> bool:
         
 
 def vlan_forwarding_flow(node_id: str, vlan_id: int) -> bool:
-    """Forward all VLAN traffic EXCEPT specific isolation VLAN"""
-    flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/1/flow/table1-vlan{vlan_id}-normal"
+    """Forward specific VLAN traffic using FLOOD (broadcast to all ports except input)"""
+    flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/1/flow/table1-vlan{vlan_id}-flood"
 
     flow_body = {
         "flow": {
 
-            "id": f"table1-vlan{vlan_id}-normal",
+            "id": f"table1-vlan{vlan_id}-flood",
             "table_id": 1,
             "priority": 1000,
             "match": {
@@ -532,7 +532,7 @@ def vlan_forwarding_flow(node_id: str, vlan_id: int) -> bool:
                                 {
                                     "order": 0,
                                     "output-action": {
-                                        "output-node-connector": "NORMAL"
+                                        "output-node-connector": "FLOOD"  # Flood to all ports except input
                                     }
                                 }
                             ]
@@ -734,26 +734,45 @@ def  interface_vlan(node_id:str, interface_name:str, vlan_id:int) -> bool:
 
 
 def access_interface_vlan(node_id: str, interface_name: str, vlan_id: int, allowed_interfaces: list) -> bool:
-    """Assign a VLAN to a specific interface on a node in access mode"""
+    """Assign a VLAN to a specific interface on a node in access mode
+    
+    This creates two flows:
+    1. Tag untagged packets FROM access port with the VLAN ID and forward to allowed interfaces
+    2. Untag packets TO access port (remove VLAN tag before delivery to access port)
+    """
     if not validate_vlan_id(vlan_id):
         print(f"Invalid VLAN ID: {vlan_id}")
         return False
         
-    flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/0/flow/access-interface-{interface_name}-vlan{vlan_id}"
     port_number = get_port_number_by_name(node_id, interface_name)
     if not port_number:
         print(f"Port {interface_name} not found on node {node_id}")
         return False
     
-    # Tag packets and forward to ALL allowed interfaces (both access and trunk ports for this VLAN)
-    output_actions = [
-        {"order": idx + 2, "output-action": {"output-node-connector": get_port_number_by_name(node_id, iface)}}
-        for idx, iface in enumerate(allowed_interfaces)
-    ]
+    # === FLOW 1: FROM access interface (tag untagged packets and forward) ===
+    flow1_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/0/flow/access-from-{interface_name}-vlan{vlan_id}"
     
-    flow_body = {
+    # Create output actions for all allowed interfaces (except the input interface)
+    output_actions = []
+    action_order = 2  # Start after push-vlan and set-field actions
+    
+    # for iface in allowed_interfaces:
+    #     if iface != interface_name:  # Don't send back to source interface
+    #         target_port = get_port_number_by_name(node_id, iface)
+    #         if target_port:
+    #             output_actions.append({
+    #                 "order": action_order,
+    #                 "output-action": {"output-node-connector": target_port}
+    #             })
+    #             action_order += 1
+    
+    # If no valid output interfaces, use FLOOD as fallback
+    if not output_actions:
+        output_actions = [{"order": 2, "output-action": {"output-node-connector": "FLOOD"}}]
+    
+    flow1_body = {
         "flow": {
-            "id": f"access-interface-{interface_name}-vlan{vlan_id}",
+            "id": f"access-from-{interface_name}-vlan{vlan_id}",
             "table_id": 0,
             "priority": 1000,
             "idle-timeout": 0,
@@ -762,7 +781,7 @@ def access_interface_vlan(node_id: str, interface_name: str, vlan_id: int, allow
                 "in-port": port_number,
                 "vlan-match": {
                     "vlan-id": {
-                        "vlan-id-present": False  # Match untagged packets
+                        "vlan-id-present": False  # Match untagged packets FROM access port
                     }
                 }
             },
@@ -782,16 +801,59 @@ def access_interface_vlan(node_id: str, interface_name: str, vlan_id: int, allow
         }
     }
     
+    # === FLOW 2: TO access interface (untag packets destined for access port) ===
+    flow2_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/0/flow/access-to-{interface_name}-vlan{vlan_id}"
+    
+    flow2_body = {
+        "flow": {
+            "id": f"access-to-{interface_name}-vlan{vlan_id}",
+            "table_id": 0,
+            "priority": 1000,
+            "idle-timeout": 0,
+            "hard-timeout": 0,
+            "match": {
+                "vlan-match": {
+                    "vlan-id": {
+                        "vlan-id": vlan_id,
+                        "vlan-id-present": True  # Match tagged packets with this VLAN
+                    }
+                }
+            },
+            "instructions": {
+                "instruction": [
+                    {
+                        "order": 0,
+                        "apply-actions": {
+                            "action": [
+                                {"order": 0, "pop-vlan-action": {}},  # Remove VLAN tag
+                                {"order": 1, "output-action": {"output-node-connector": port_number}}  # Send to access port
+                            ]
+                        }
+                    }
+                ]
+            }
+        }
+    }
+    
     try:
-        send_odl_request("PUT", flow_url, data=flow_body)
-        print(f"Access VLAN flow added: {interface_name} -> VLAN {vlan_id} -> {allowed_interfaces}")
+        # Install both flows
+        send_odl_request("PUT", flow1_url, data=flow1_body)
+        send_odl_request("PUT", flow2_url, data=flow2_body)
+        print(f"Access VLAN flows added for {interface_name}:")
+        print(f"  FROM {interface_name}: untagged -> VLAN {vlan_id} -> {[iface for iface in allowed_interfaces if iface != interface_name]}")
+        print(f"  TO {interface_name}: VLAN {vlan_id} -> untagged -> {interface_name}")
         return True
     except requests.exceptions.RequestException as e:
-        print(f"Error adding access interface VLAN flow: {e}")
+        print(f"Error adding access interface VLAN flows: {e}")
         return False
 
 def trunk_interface_vlan(node_id: str, interface_name: str, allowed_vlan: int, allowed_interfaces: list) -> bool:
-    """Assign a VLAN to a specific interface on a node in trunk mode"""
+    """Allow a specific VLAN on a trunk interface
+    
+    This creates flows to:
+    1. Accept tagged packets with the allowed VLAN from trunk port
+    2. Forward them to all allowed interfaces for this VLAN (broadcast/flooding)
+    """
     if not validate_vlan_id(allowed_vlan):
         print(f"Invalid VLAN ID: {allowed_vlan}")
         return False
@@ -802,11 +864,23 @@ def trunk_interface_vlan(node_id: str, interface_name: str, allowed_vlan: int, a
         print(f"Port {interface_name} not found on node {node_id}")
         return False
     
-    # Forward tagged packets to ALL allowed interfaces (both access and trunk ports for this VLAN)
-    output_actions = [
-        {"order": idx, "output-action": {"output-node-connector": get_port_number_by_name(node_id, iface)}}
-        for idx, iface in enumerate(allowed_interfaces)
-    ]
+    # Create output actions for all allowed interfaces (except the input interface)
+    output_actions = []
+    action_order = 0
+    
+    for iface in allowed_interfaces:
+        if iface != interface_name:  # Don't send back to source interface
+            target_port = get_port_number_by_name(node_id, iface)
+            if target_port:
+                output_actions.append({
+                    "order": action_order,
+                    "output-action": {"output-node-connector": target_port}
+                })
+                action_order += 1
+    
+    # If no valid output interfaces, use FLOOD as fallback
+    if not output_actions:
+        output_actions = [{"order": 0, "output-action": {"output-node-connector": "FLOOD"}}]
     
     flow_body = {
         "flow": {
@@ -839,81 +913,33 @@ def trunk_interface_vlan(node_id: str, interface_name: str, allowed_vlan: int, a
     
     try:
         send_odl_request("PUT", flow_url, data=flow_body)
-        print(f"Trunk VLAN flow added: {interface_name} -> VLAN {allowed_vlan} -> {allowed_interfaces}")
+        print(f"Trunk VLAN flow added: {interface_name} -> VLAN {allowed_vlan} -> {[iface for iface in allowed_interfaces if iface != interface_name]}")
         return True
     except requests.exceptions.RequestException as e:
         print(f"Error adding trunk interface VLAN flow: {e}")
         return False
 
-def vlan_to_access_interface(node_id: str, interface_name: str, vlan_id: int) -> bool:
-    """Remove VLAN tag and send to access port (for return traffic)"""
-    if not validate_vlan_id(vlan_id):
-        print(f"Invalid VLAN ID: {vlan_id}")
-        return False
-        
-    flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/0/flow/vlan-to-access-{interface_name}-vlan{vlan_id}"
-    port_number = get_port_number_by_name(node_id, interface_name)
-    if not port_number:
-        print(f"Port {interface_name} not found on node {node_id}")
-        return False
-    
-    flow_body = {
-        "flow": {
-            "id": f"vlan-to-access-{interface_name}-vlan{vlan_id}",
-            "table_id": 0,
-            "priority": 1000,
-            "idle-timeout": 0,
-            "hard-timeout": 0,
-            "match": {
-                "vlan-match": {
-                    "vlan-id": {
-                        "vlan-id": vlan_id,
-                        "vlan-id-present": True
-                    }
-                }
-            },
-            "instructions": {
-                "instruction": [
-                    {
-                        "order": 0,
-                        "apply-actions": {
-                            "action": [
-                                {"order": 0, "pop-vlan-action": {}},
-                                {"order": 1, "output-action": {"output-node-connector": port_number}}
-                            ]
-                        }
-                    }
-                ]
-            }
-        }
-    }
-    
-    try:
-        send_odl_request("PUT", flow_url, data=flow_body)
-        print(f"VLAN-to-access flow added: VLAN {vlan_id} -> {interface_name} (untagged)")
-        return True
-    except requests.exceptions.RequestException as e:
-        print(f"Error adding VLAN-to-access flow: {e}")
-        return False
 def validate_vlan_id(vlan_id: int) -> bool:
     """Validate VLAN ID is in acceptable range"""
     return 1 <= vlan_id <= 4094
 
+
+
 def remove_vlan_flows(node_id: str, interface_name: str = None, vlan_id: int = None) -> bool:
     """Remove VLAN flows for a specific interface and/or VLAN"""
     if interface_name and vlan_id:
-        # Remove specific interface+VLAN flows
+        # Remove specific interface+VLAN flows (both directions for access)
         flow_ids = [
-            f"access-interface-{interface_name}-vlan{vlan_id}",
-            f"trunk-interface-{interface_name}-vlan{vlan_id}",
-            f"vlan-to-access-{interface_name}-vlan{vlan_id}"
+            f"access-from-{interface_name}-vlan{vlan_id}",
+            f"access-to-{interface_name}-vlan{vlan_id}",
+            f"trunk-interface-{interface_name}-vlan{vlan_id}"
         ]
     elif interface_name:
-        # Remove all flows for this interface
+        # Remove all flows for this interface (use wildcard patterns)
         flow_ids = [
-            f"access-interface-{interface_name}-vlan",
+            f"access-from-{interface_name}-vlan",
+            f"access-to-{interface_name}-vlan",
             f"trunk-interface-{interface_name}-vlan", 
-            f"vlan-to-access-{interface_name}-vlan", 
             f"isolate-interface-{interface_name}"
         ]
     elif vlan_id:

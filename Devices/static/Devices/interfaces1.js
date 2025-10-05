@@ -360,11 +360,15 @@ document.addEventListener('DOMContentLoaded', function() {
                     state.interfaces[interfaceIndex].mode = this.value;
                     state.interfaces[interfaceIndex].modified = true;
                     
-                    // Clear allowed VLANs when switching to access
-                    if (!isTrunk) {
+                    if (!this.value || this.value === '') {
+                        // Reset mode: clear both native VLAN and allowed VLANs
+                        state.interfaces[interfaceIndex].vlan = '';
+                        state.interfaces[interfaceIndex].allowed_vlans = [];
+                    } else if (!isTrunk) {
+                        // Access mode: clear allowed VLANs
                         state.interfaces[interfaceIndex].allowed_vlans = [];
                     } else {
-                        // Clear native VLAN when switching to trunk
+                        // Trunk mode: clear native VLAN
                         state.interfaces[interfaceIndex].vlan = '';
                     }
                 }
@@ -372,6 +376,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 // Handle native VLAN select based on mode
                 if (isTrunk) {
                     // Trunk mode: disable and clear native VLAN
+                    nativeSelect.disabled = true;
+                    nativeSelect.value = '';
+                } else if (!this.value || this.value === '') {
+                    // No mode selected: disable native VLAN
                     nativeSelect.disabled = true;
                     nativeSelect.value = '';
                 } else {
@@ -426,7 +434,6 @@ document.addEventListener('DOMContentLoaded', function() {
                                 <i class="fas fa-ban me-1"></i>
                                 Non applicabile
                             </span>
-                            <div class="small text-muted">Modalità Access</div>
                         </div>
                     `;
                 }
@@ -819,7 +826,11 @@ document.addEventListener('DOMContentLoaded', function() {
         let statusHTML = '';
         
         if (!mode) {
-            statusHTML = '<span class="badge bg-secondary">Non configurato</span>';
+            if (isModified) {
+                statusHTML = '<span class="badge bg-warning">Reset - Interfaccia verrà resettata</span>';
+            } else {
+                statusHTML = '<span class="badge bg-secondary">Non configurato</span>';
+            }
         } else if (mode === 'access') {
             if (vlan) {
                 const badgeClass = isModified ? 'bg-info' : 'bg-success';
@@ -915,12 +926,22 @@ document.addEventListener('DOMContentLoaded', function() {
                 };
             })
             .filter(i => {
-                // Filter only valid rows based on mode
+                // Get the interface state to check if it's modified
+                const interfaceState = state.interfaces.find(intf => intf.id == i.id);
+                const isModified = interfaceState?.modified || false;
+                
+                // Include modified interfaces with no mode (for reset)
+                if (!i.mode || i.mode === '') {
+                    return isModified; // Include only if modified
+                }
+                
+                // Filter valid configured interfaces
                 if (i.mode === 'access') {
                     return i.vlan; // Must have native VLAN
                 } else if (i.mode === 'trunk') {
                     return i.allowed_vlans.length > 0; // Must have at least one allowed VLAN (no native VLAN required)
                 }
+                
                 return false;
             });
         console.log("Valid interfaces to apply:", validInterfaces);
@@ -948,6 +969,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 } else {
                     errors.push(`Interfaccia ${intf.interface_name}: Seleziona almeno una VLAN consentita per modalità Trunk`);
                 }
+            } else if ((!intf.mode || intf.mode === '') && intf.modified) {
+                // Reset interfaces (modified but no mode) are valid
+                validRows++;
             }
         });
 
@@ -959,6 +983,9 @@ document.addEventListener('DOMContentLoaded', function() {
     // ================================
     function getInterfaceStatus(interface) {
         if (!interface.mode) {
+            if (interface.modified) {
+                return '<span class="badge bg-warning">Reset - Interfaccia verrà resettata</span>';
+            }
             return '<span class="badge bg-secondary">Non configurato</span>';
         }
         

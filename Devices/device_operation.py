@@ -275,7 +275,7 @@ class DeviceDeleteView(DeleteView):
 
     model = Apparato
     success_url = reverse_lazy('device-list')
-    template_name = 'devices/device_confirm_delete.html'
+    template_name = 'Devices/device_confirm_delete.html'
 
     def post(self, request, *args, **kwargs):
         print("=== POST METHOD CALLED ===")
@@ -571,7 +571,7 @@ class DeviceConfigDisplay(View):
             Handles GET requests by retrieving all Apparato objects that do not use the 'OpenFlow' protocol,
             ordered by device name, and renders them in the specified template.
     """
-    template_name = 'devices/device_configuration.html'
+    template_name = 'Devices/device_configuration.html'
     
     def get(self, request, *args, **kwargs):
         """Handle GET requests - show the VLAN list"""

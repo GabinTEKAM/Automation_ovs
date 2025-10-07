@@ -35,9 +35,9 @@ class VlanCreateView(View):
     Error Handling:
     - Displays error messages for missing device selection, form validation errors, and exceptions during VLAN creation.
     Template:
-    - Renders 'devices/create_vlan.html' with the provided context.
+    - Renders 'Devices/create_vlan.html' with the provided context.
     """
-    template_name = 'devices/create_vlan.html'
+    template_name = 'Devices/create_vlan.html'
     
     def get_device(self):
         """Helper method to get the selected device from URL or GET parameter"""

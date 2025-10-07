@@ -1,5 +1,7 @@
 {% for mapping in  interface_vlan_mapping %}
 interface {{ mapping.interface_name }}
+no switchport access vlan
+no switchport mode access
 switchport trunk encapsulation dot1q
 switchport mode trunk
 switchport trunk allowed vlan {{ mapping.allowed_vlans|join(',') }}

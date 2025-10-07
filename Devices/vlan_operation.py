@@ -232,19 +232,42 @@ class VlanUpdateView(UpdateView):
             return self.form_invalid(form)
 
     def form_valid(self, form):
+        old_vlan = VLAN.objects.get(pk=self.object.pk)  # Get original values before saving
         self.object = form.save()
         device = self.object.device
         warning_message = None
         
-        # if device.protocol == 'SSH':
-        #     try:
-        #         netdev = device_class(device)
-        #         netdev.create_vlan([{
-        #             'vlan_id': self.object.vlan_number, 
-        #             'vlan_name': self.object.vlan_description
-        #         }])
-        #     except Exception as e:
-        #         warning_message = f"VLAN saved, but SSH failed: {str(e)}"
+        if device.protocol == 'SSH':
+            try:
+                netdev = device_class(device)
+                
+                # Check if VLAN number changed
+                vlan_number_changed = old_vlan.vlan_number != self.object.vlan_number
+                
+                if vlan_number_changed:
+                    # 1. Delete the old VLAN from the device
+                    netdev.delete_vlan([old_vlan.vlan_number])
+                    # 2. First create the new VLAN on the device
+                    netdev.create_vlan([{
+                        'vlan_id': self.object.vlan_number, 
+                        'vlan_name': self.object.vlan_description
+                    }])
+                    
+                    # 3. Reconfigure all affected interfaces to use the new VLAN
+                    self._reconfigure_affected_interfaces_on_update(netdev, self.object)
+                    
+                    
+                    print(f"Deleted old VLAN {old_vlan.vlan_number} and created new VLAN {self.object.vlan_number}")
+                else:
+                    # Only description changed, just update the VLAN
+                    netdev.create_vlan([{
+                        'vlan_id': self.object.vlan_number, 
+                        'vlan_name': self.object.vlan_description
+                    }])
+                    print(f"Updated VLAN {self.object.vlan_number} description")
+                    
+            except Exception as e:
+                warning_message = f"VLAN saved, but SSH failed: {str(e)}"
         
         if self.request.headers.get('X-Requested-With') == 'XMLHttpRequest':
             response_data = {
@@ -270,6 +293,58 @@ class VlanUpdateView(UpdateView):
 
     def get_success_url(self):
         return reverse('vlan-list') + f'?device={self.object.device.id}'
+    
+    def _reconfigure_affected_interfaces_on_update(self, netdev, updated_vlan):
+        """Reconfigure interfaces that were using the VLAN when it's updated"""
+        from .models import Interfacce
+        
+        # Find interfaces that have this VLAN as their native VLAN (access or trunk native)
+        affected_interfaces = Interfacce.objects.filter(vlan=updated_vlan)
+        
+        # Find interfaces that have this VLAN in their allowed_vlans (trunk interfaces)
+        trunk_interfaces_with_allowed = Interfacce.objects.filter(
+            allowed_vlans=updated_vlan,
+            mode='trunk'
+        ).distinct()
+        
+        access_mappings = []
+        trunk_mappings = []
+        
+        # Handle native VLAN assignments (both access and trunk)
+        for interface in affected_interfaces:
+            if interface.mode == 'access':
+                access_mappings.append({
+                    'interface_name': interface.interface_name,
+                    'vlan_id': updated_vlan.vlan_number
+                })
+            elif interface.mode == 'trunk':
+                # For trunk interfaces, we need all allowed VLANs
+                allowed_vlan_numbers = list(interface.allowed_vlans.values_list('vlan_number', flat=True))
+                trunk_mappings.append({
+                    'interface_name': interface.interface_name,
+                    'vlan_native': updated_vlan.vlan_number,
+                    'allowed_vlans': allowed_vlan_numbers
+                })
+        
+        # Handle trunk interfaces where this VLAN is only in allowed_vlans (not native)
+        for interface in trunk_interfaces_with_allowed:
+            if interface not in affected_interfaces:  # Not already handled above
+                allowed_vlan_numbers = list(interface.allowed_vlans.values_list('vlan_number', flat=True))
+                native_vlan_number = interface.vlan.vlan_number if interface.vlan else 1
+                trunk_mappings.append({
+                    'interface_name': interface.interface_name,
+                    'vlan_native': native_vlan_number,
+                    'allowed_vlans': allowed_vlan_numbers
+                })
+        
+        # Apply configurations
+        if access_mappings:
+            netdev.assign_interf_vlan_access(access_mappings)
+            print(f"Reconfigured {len(access_mappings)} access interfaces due to VLAN update")
+            
+        if trunk_mappings:
+            netdev.assign_interf_vlan_trunk(trunk_mappings)
+            print(f"Reconfigured {len(trunk_mappings)} trunk interfaces due to VLAN update")
 
 
 
@@ -277,23 +352,34 @@ class VlanUpdateView(UpdateView):
 class VLANDeleteView(DeleteView):
     model = VLAN
     template_name = "vlan_delete.html"  # your template
-    success_url = reverse_lazy("vlan-list")     # redirect after deletion
+    
+    def get_success_url(self):
+        # Redirect to the VLAN list for the same device
+        return reverse('vlan-list') + f'?device={self.object.device.id}'
 
     def delete(self, request, *args, **kwargs):
         self.object = self.get_object()
         device = self.object.device
         vlan_numero = self.object.vlan_number
+        vlan_to_delete = self.object
+        print("Deleting VLAN:", vlan_numero, "from device:", device.device_name)
 
-        # Only SSH if the device type requires it
+        # Handle interface reconfiguration before deleting the VLAN from device
         if device.protocol == "SSH":
-    
             try:
                 netdev = device_class(device)
-                netdev.delete_vlan([vlan_numero])  # assuming this takes a list
-                print(request, f"VLAN {vlan_numero} removed via SSH.")
+                
+                # 1. Reconfigure affected interfaces BEFORE deleting the VLAN
+                self._reconfigure_interfaces_on_vlan_deletion(netdev, vlan_to_delete)
+                
+                # 2. Delete the VLAN from the device
+                netdev.delete_vlan([vlan_numero])
+                print(f"VLAN {vlan_numero} removed via SSH.")
+                
             except Exception as e:
                 print(f"SSH VLAN deletion failed: {str(e)}")
-                return redirect(self.success_url)
+                messages.error(request, f"Failed to delete VLAN from device: {str(e)}")
+                return redirect(reverse('vlan-list') + f'?device={device.id}')
 
         # Delete object and return appropriate response
         response = super().delete(request, *args, **kwargs)
@@ -303,6 +389,104 @@ class VLANDeleteView(DeleteView):
         else:
             messages.success(request, f"VLAN {vlan_numero} deleted from database.")
             return response
+    
+    def _reconfigure_interfaces_on_vlan_deletion(self, netdev, vlan_to_delete):
+        """Reconfigure interfaces affected by VLAN deletion"""
+        from .models import Interfacce, VLAN
+        
+        print(f"Reconfiguring interfaces for VLAN {vlan_to_delete.vlan_number} deletion...")
+        
+        # Find interfaces that have this VLAN as their native VLAN
+        interfaces_with_native_vlan = Interfacce.objects.filter(vlan=vlan_to_delete)
+        print(f"Found {interfaces_with_native_vlan.count()} interfaces with native VLAN {vlan_to_delete.vlan_number}")
+        
+        # Find trunk interfaces that have this VLAN in their allowed_vlans
+        trunk_interfaces_with_allowed = Interfacce.objects.filter(
+            allowed_vlans=vlan_to_delete,
+            mode='trunk'
+        ).distinct()
+        print(f"Found {trunk_interfaces_with_allowed.count()} trunk interfaces with VLAN {vlan_to_delete.vlan_number} in allowed list")
+        
+        access_mappings = []
+        trunk_mappings = []
+        
+        # Handle interfaces with deleted VLAN as native VLAN
+        for interface in interfaces_with_native_vlan:
+            print(f"Processing interface {interface.interface_name} (mode: {interface.mode})")
+            
+            if interface.mode == 'access':
+                # Assign to VLAN 1 for access interfaces
+                access_mappings.append({
+                    'interface_name': interface.interface_name,
+                    'vlan_id': 1
+                })
+                # Update database: set native VLAN to VLAN 1
+              
+                interface.vlan = None  # Clear current VLAN
+                interface.mode = None  # Clear mode to avoid "VLAN must be selected when mode is specified"
+                interface.save()
+                print(f"Moved interface {interface.interface_name} to VLAN 1 (access)")
+                    
+            elif interface.mode == 'trunk':
+                # For trunk interfaces, remove from allowed list and check if we need a new native
+                interface.allowed_vlans.remove(vlan_to_delete)
+                
+                # Get remaining allowed VLANs
+                remaining_allowed = list(interface.allowed_vlans.values_list('vlan_number', flat=True))
+                
+                if remaining_allowed:
+                    # If there are remaining VLANs, use the first one as native
+                    interface.save()
+                    
+                    trunk_mappings.append({
+                        'interface_name': interface.interface_name,
+                        'allowed_vlans': remaining_allowed
+                    })
+                else:
+                    # No remaining VLANs, convert to access mode with VLAN 1
+                    interface.vlan = None  # Clear current VLAN
+                    interface.mode = None
+                    interface.save()
+
+                    access_mappings.append({
+                        'interface_name': interface.interface_name,
+                        'vlan_id': 1
+                    })
+        
+        # Handle trunk interfaces where deleted VLAN is only in allowed_vlans (not native)
+        for interface in trunk_interfaces_with_allowed:
+            if interface not in interfaces_with_native_vlan:  # Not already handled above
+                # Remove the deleted VLAN from allowed list
+                interface.allowed_vlans.remove(vlan_to_delete)
+                
+                # Get remaining allowed VLANs
+                remaining_allowed = list(interface.allowed_vlans.values_list('vlan_number', flat=True))
+                
+                if remaining_allowed:
+                    # Keep current native VLAN, just update allowed list
+                    trunk_mappings.append({
+                        'interface_name': interface.interface_name,
+                        'allowed_vlans': remaining_allowed
+                    })
+                else:
+                    # No remaining VLANs, convert to access mode
+                    interface.vlan = None  # Clear current VLAN
+                    interface.mode = None  # Clear mode to avoid "VLAN must be selected when mode is specified"
+                    interface.save()
+
+                    access_mappings.append({
+                        'interface_name': interface.interface_name,
+                            'vlan_id': 1
+                        })
+        
+        # Apply configurations to the device
+        if access_mappings:
+            netdev.assign_interf_vlan_access(access_mappings)
+            print(f"Reconfigured {len(access_mappings)} access interfaces due to VLAN deletion")
+            
+        if trunk_mappings:
+            netdev.assign_interf_vlan_trunk(trunk_mappings)
+            print(f"Reconfigured {len(trunk_mappings)} trunk interfaces due to VLAN deletion")
         
     
 def push_vlan_to_device(vlan_objects, device):

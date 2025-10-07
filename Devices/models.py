@@ -217,7 +217,6 @@ class Isolation_History(models.Model):
         interface (ForeignKey): Reference to the Interfacce this history belongs to.
         isolation_date (DateTimeField): Timestamp when the interface was isolated.
         reinitialization_date (DateTimeField): Timestamp when the interface was reinitialized (optional).
-        notes (TextField): Optional notes about the isolation/reinitialization.
     """
     interface = models.ForeignKey(
         'Interfacce',
@@ -226,7 +225,6 @@ class Isolation_History(models.Model):
     )
     isolation_date = models.DateTimeField()
     reinitialization_date = models.DateTimeField(blank=True, null=True)
-    notes = models.TextField(blank=True, null=True)
 
     class Meta:
         ordering = ['-isolation_date']
@@ -260,10 +258,10 @@ class Interfacce(models.Model):
             Validates that a VLAN is selected when a mode is specified and that the VLAN belongs to the same device.
         save(*args, **kwargs):
             Handles automatic creation of isolation history records when the interface is isolated or reinitialized.
-        isolate(notes=None):
-            Manually isolate the interface with optional notes.
-        reinitialize(notes=None):
-            Manually reinitialize the interface with optional notes.
+        isolate():
+            Manually isolate the interface.
+        reinitialize():
+            Manually reinitialize the interface.
     """
     MODE_CHOICES = [
         ('access', 'Access'),

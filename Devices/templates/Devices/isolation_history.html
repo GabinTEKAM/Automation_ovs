@@ -1,0 +1,416 @@
+{% extends "index2.html" %}
+
+{% block extra_head %}
+<style>
+    /* Device Group Cards */
+    .device-group-card {
+        margin-bottom: 2rem;
+        border: none;
+        border-radius: 12px;
+        box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+        overflow: hidden;
+    }
+    
+    .device-group-header {
+        background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+        color: white;
+        padding: 1.5rem;
+        border: none;
+    }
+    
+    .device-group-header h5 {
+        margin: 0;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+    
+    .device-info {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+    }
+    
+    .device-icon {
+        width: 40px;
+        height: 40px;
+        background: rgba(255, 255, 255, 0.2);
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.2rem;
+    }
+    
+    .device-details h6 {
+        margin: 0;
+        font-size: 1.1rem;
+        font-weight: 600;
+    }
+    
+    .device-details p {
+        margin: 0;
+        font-size: 0.9rem;
+        opacity: 0.9;
+    }
+    
+    .record-count {
+        background: rgba(255, 255, 255, 0.2);
+        padding: 0.5rem 1rem;
+        border-radius: 20px;
+        font-size: 0.9rem;
+        font-weight: 600;
+    }
+    
+    /* History Table Styling */
+    .history-table {
+        margin: 0;
+        border-radius: 0;
+    }
+    
+    .history-table thead th {
+        background: var(--light-gray);
+        color: var(--text-color);
+        font-weight: 600;
+        border: none;
+        padding: 1rem;
+        font-size: 0.9rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+    
+    .history-table tbody td {
+        padding: 1rem;
+        border-color: #f1f3f4;
+        vertical-align: middle;
+    }
+    
+    .history-table tbody tr:hover {
+        background-color: #f8f9fa;
+    }
+    
+    /* Interface Name Styling */
+    .interface-name {
+        font-family: 'Courier New', monospace;
+        font-weight: 600;
+        color: var(--primary-color);
+        background: rgba(var(--primary-rgb), 0.1);
+        padding: 0.3rem 0.6rem;
+        border-radius: 4px;
+        font-size: 0.9rem;
+    }
+    
+    /* Date Styling */
+    .date-cell {
+        font-size: 0.9rem;
+        color: var(--text-secondary);
+    }
+    
+    .isolation-date {
+        color: #dc3545;
+        font-weight: 500;
+    }
+    
+    .reinit-date {
+        color: #28a745;
+        font-weight: 500;
+    }
+    
+    /* Duration Badge */
+    .duration-badge {
+        background: linear-gradient(135deg, #6c757d, #868e96);
+        color: white;
+        padding: 0.25rem 0.5rem;
+        border-radius: 12px;
+        font-size: 0.8rem;
+        font-weight: 500;
+    }
+    
+    /* Empty State */
+    .empty-state {
+        text-align: center;
+        padding: 4rem 2rem;
+        color: var(--text-secondary);
+    }
+    
+    .empty-state-icon {
+        font-size: 4rem;
+        color: var(--light-gray);
+        margin-bottom: 1rem;
+    }
+    
+    /* Summary Stats */
+    .summary-stats {
+        background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+        border-radius: 12px;
+        padding: 1.5rem;
+        margin-bottom: 2rem;
+        border: 1px solid #dee2e6;
+    }
+    
+    .stat-item {
+        text-align: center;
+    }
+    
+    .stat-number {
+        font-size: 2rem;
+        font-weight: 700;
+        color: var(--primary-color);
+        margin: 0;
+    }
+    
+    .stat-label {
+        font-size: 0.9rem;
+        color: var(--text-secondary);
+        margin: 0;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+    
+    /* Responsive adjustments */
+    @media (max-width: 768px) {
+        .device-info {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 0.5rem;
+        }
+        
+        .device-group-header h5 {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 1rem;
+        }
+        
+        .history-table {
+            font-size: 0.85rem;
+        }
+        
+        .history-table thead th,
+        .history-table tbody td {
+            padding: 0.75rem 0.5rem;
+        }
+    }
+</style>
+{% endblock extra_head %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Page Header -->
+    <div class="row">
+        <div class="col-12">
+            <div class="page-header mb-4">
+                <h1 class="page-title">
+                    <i class="fas fa-history text-primary me-2"></i>
+                    Storico Interfacce in Quarantena
+                </h1>
+                <p class="page-description text-muted">
+                    Visualizza lo storico delle interfacce che sono state isolate e successivamente reinizializzate.
+                    <br><small>Le interfacce attualmente isolate non sono mostrate in questa vista.</small>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    {% if total_records > 0 %}
+        <!-- Alert for Currently Isolated Interfaces -->
+        {% if currently_isolated_count > 0 %}
+        <div class="row mb-3">
+            <div class="col-12">
+                <div class="alert alert-warning">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    <strong>{{ currently_isolated_count }}</strong> interfacce sono attualmente isolate.
+                    <a href="{% url 'interface-isolated' %}" class="alert-link">Visualizza e gestisci interfacce attualmente isolate</a>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Summary Statistics -->
+        <div class="row">
+            <div class="col-12">
+                <div class="summary-stats">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="stat-item">
+                                <h3 class="stat-number">{{ total_records }}</h3>
+                                <p class="stat-label">Isolamenti Risolti</p>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="stat-item">
+                                <h3 class="stat-number">{{ devices_history|length }}</h3>
+                                <p class="stat-label">Dispositivi Coinvolti</p>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="stat-item">
+                                <h3 class="stat-number">{{ currently_isolated_count }}</h3>
+                                <p class="stat-label">Attualmente Isolate</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Device Groups -->
+        {% for device_key, device_data in devices_history.items %}
+        <div class="row">
+            <div class="col-12">
+                <div class="card device-group-card">
+                    <!-- Device Header -->
+                    <div class="card-header device-group-header">
+                        <h5>
+                            <div class="device-info">
+                                <div class="device-icon">
+                                    <i class="fas fa-server"></i>
+                                </div>
+                                <div class="device-details">
+                                    <h6>{{ device_data.device.device_name }}</h6>
+                                    <p>{{ device_data.device.ip_address }}</p>
+                                </div>
+                            </div>
+                            <div class="record-count">
+                                <i class="fas fa-list-ol me-1"></i>
+                                {{ device_data.count }} eventi
+                            </div>
+                        </h5>
+                    </div>
+                    
+                    <!-- History Table -->
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover history-table mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Interfaccia</th>
+                                        <th>Data Isolamento</th>
+                                        <th>Data Reinizializzazione</th>
+                                        <th>Durata</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for record in device_data.records %}
+                                    <tr>
+                                        <td>
+                                            <span class="interface-name">{{ record.interface.interface_name }}</span>
+                                        </td>
+                                        <td class="date-cell">
+                                            <span class="isolation-date" data-date="{{ record.isolation_date.isoformat }}">
+                                                {{ record.isolation_date|date:"d M Y H:i:s" }}
+                                            </span>
+                                        </td>
+                                        <td class="date-cell">
+                                            <span class="reinit-date" data-date="{{ record.reinitialization_date.isoformat }}">
+                                                {{ record.reinitialization_date|date:"d M Y H:i:s" }}
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <span class="duration-badge" data-isolation="{{ record.isolation_date.isoformat }}" data-reinit="{{ record.reinitialization_date.isoformat }}">
+                                                Calcolo in corso...
+                                            </span>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    {% else %}
+        <!-- Empty State -->
+        <div class="row">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="empty-state">
+                            <div class="empty-state-icon">
+                                <i class="fas fa-inbox"></i>
+                            </div>
+                            <h4>Nessuno Storico Disponibile</h4>
+                            <p>Non ci sono interfacce che sono state isolate e successivamente reinizializzate.</p>
+                            <p class="text-muted">
+                                Lo storico mostrerà solo le interfacce che hanno completato un ciclo di isolamento 
+                                (isolate e poi reinizializzate).
+                            </p>
+                            {% if currently_isolated_count > 0 %}
+                            <div class="alert alert-info mt-3">
+                                <i class="fas fa-info-circle me-2"></i>
+                                <strong>{{ currently_isolated_count }}</strong> interfacce sono attualmente isolate.
+                                <a href="{% url 'interface-isolated' %}" class="alert-link">Visualizza interfacce isolate</a>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+</div>
+
+<!-- Loading Overlay -->
+<div id="loadingOverlay" class="loadingOverlay">
+    <div class="loadingOverlay-content">
+        <div class="status-spinner"></div>
+        <h3>Caricamento Storico</h3>
+        <p>Recupero dei dati in corso...</p>
+    </div>
+</div>
+{% endblock content %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Format dates using the same function as in interfaces1.js
+    function formatDate(dateString) {
+        if (!dateString) return '';
+        const date = new Date(dateString);
+        return date.toLocaleString('it-IT', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit'
+        });
+    }
+    
+    // Calculate duration between two dates
+    function calculateDuration(startDate, endDate) {
+        const start = new Date(startDate);
+        const end = new Date(endDate);
+        const diffMs = end - start;
+        
+        const days = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+        const hours = Math.floor((diffMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+        const minutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+        
+        if (days > 0) {
+            return `${days}g ${hours}h ${minutes}m`;
+        } else if (hours > 0) {
+            return `${hours}h ${minutes}m`;
+        } else {
+            return `${minutes}m`;
+        }
+    }
+    
+    // Update all dates with Italian formatting
+    document.querySelectorAll('[data-date]').forEach(element => {
+        const isoDate = element.getAttribute('data-date');
+        element.textContent = formatDate(isoDate);
+    });
+    
+    // Calculate and display durations
+    document.querySelectorAll('[data-isolation][data-reinit]').forEach(element => {
+        const isolationDate = element.getAttribute('data-isolation');
+        const reinitDate = element.getAttribute('data-reinit');
+        const duration = calculateDuration(isolationDate, reinitDate);
+        element.textContent = duration;
+    });
+});
+</script>
+{% endblock extra_js %}

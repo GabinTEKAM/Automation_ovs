@@ -631,10 +631,14 @@
                             </ul>
                         </li>
                         
-                        <li class="nav-item">
-                            <a class="nav-link" href="{% url 'interface-isolated' %}">
+                        <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                                 <i class="fas fa-shield-alt me-2"></i> Interfacce in quarantena
                             </a>
+                            <ul class="dropdown-menu">
+                                <li><a class="dropdown-item" href="{% url 'interface-isolated' %}"><i class="fas fa-exclamation-triangle me-2"></i>Attualmente Isolate</a></li>
+                                <li><a class="dropdown-item" href="{% url 'isolation-history' %}"><i class="fas fa-history me-2"></i>Storico Isolamenti</a></li>
+                            </ul>
                         </li>
                         
                         <li class="nav-item dropdown">

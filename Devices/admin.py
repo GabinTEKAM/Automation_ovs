@@ -7,13 +7,13 @@ class Isolation_HistoryInline(admin.TabularInline):
     model = Isolation_History
     extra = 0
     readonly_fields = ['isolation_date', 'reinitialization_date']
-    fields = ['isolation_date', 'reinitialization_date', 'notes']
+    fields = ['isolation_date', 'reinitialization_date']
 
 @admin.register(Isolation_History)
 class Isolation_HistoryAdmin(admin.ModelAdmin):
     list_display = ['interface', 'isolation_date', 'reinitialization_date', 'is_active']
     list_filter = ['isolation_date', 'reinitialization_date', 'interface__device']
-    search_fields = ['interface__interface_name', 'interface__device__device_name', 'notes']
+    search_fields = ['interface__interface_name', 'interface__device__device_name']
     readonly_fields = ['is_active']
     
     def is_active(self, obj):

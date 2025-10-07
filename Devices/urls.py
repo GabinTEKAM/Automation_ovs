@@ -22,6 +22,7 @@ urlpatterns = [
     path("device-config-api/", DeviceConfigAPI.as_view(), name="device-config-api"),
     path('csv-import/', InterfaceCSVImportView.as_view(), name='csv-import-api'),
     path('interface-isolated/', InterfaceIsolatedView.as_view(), name='interface-isolated'),
+    path('isolation-history/', IsolationHistoryView.as_view(), name='isolation-history'),
     path('interface-isolation/', interface_isolation, name='interface-isolation'), 
     path('interface-discovery/', InterfaceDiscoveryView.as_view(), name='interface-discovery'),
     path('DeviceConfigDisplayView/', DeviceConfigDisplay.as_view(), name='device-config-display'),

@@ -9,7 +9,7 @@ from django.contrib.auth.decorators import login_required
 from .device_registrations_utils import collect_interfaces
 from Devices.Devices_connect import NetworkDevice 
 from  django.db.models import Prefetch
-from .models import Apparato, Interfacce, VLAN
+from .models import Apparato, Interfacce, VLAN, Isolation_History
 from .threadflow import configure_vlan_access_ports_parallel, configure_vlan_trunk_ports_parallel
 import json
 import csv
@@ -111,7 +111,7 @@ class DeviceConfigAPI(View):
                 'isolation_date': intf.current_isolation.isolation_date if intf.current_isolation else None
             } for intf in interfaces_isolated]
             print(f"Isolated interfaces: {list(interfaces_isolated)}")
-            print(f"Isolated interfaces data: {[{'id': intf.id, 'interface_name': intf.interface_name, 'current_isolation': {'isolation_date': intf.current_isolation.isolation_date, 'reinitialization_date': intf.current_isolation.reinitialization_date, 'notes': intf.current_isolation.notes} if intf.current_isolation else None} for intf in interfaces_isolated]}")
+            print(f"Isolated interfaces data: {[{'id': intf.id, 'interface_name': intf.interface_name, 'current_isolation': {'isolation_date': intf.current_isolation.isolation_date, 'reinitialization_date': intf.current_isolation.reinitialization_date} if intf.current_isolation else None} for intf in interfaces_isolated]}")
             # Get available VLANs for dropdown
             vlans = VLAN.objects.filter(device=device).exclude(vlan_description="security").values('id', 'vlan_number')
             print('interfaces_data', interfaces_data)
@@ -575,4 +575,49 @@ class InterfaceDiscoveryView(View):
                 return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
             else:
                 print(f"Unexpected error: {str(e)}")
-            return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
+            return JsonResponse({'status': 'error', 'message': str(e)}, status=400) 
+        
+@method_decorator(login_required, name='dispatch')
+class IsolationHistoryView(TemplateView):
+    """
+    View to display the history of interfaces that have been isolated and then reinitialized.
+    Only shows interfaces with reinitialization_date (completed isolation cycles).
+    Groups by device for better organization.
+    """
+    template_name = 'Devices/isolation_history.html'
+    
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        
+        # Get isolation history records that have been reinitialized (completed cycles)
+        history_records = Isolation_History.objects.filter(
+            reinitialization_date__isnull=False
+        ).select_related('interface__device').order_by(
+            'interface__device__device_name', 
+            '-isolation_date'
+        )
+        
+        # Get count of currently isolated interfaces
+        currently_isolated_count = Interfacce.objects.filter(is_isolated=True).count()
+        
+        # Group by device for better presentation
+        devices_history = {}
+        for record in history_records:
+            device = record.interface.device
+            device_key = f"{device.device_name}_{device.id}"
+            
+            if device_key not in devices_history:
+                devices_history[device_key] = {
+                    'device': device,
+                    'records': [],
+                    'count': 0
+                }
+            
+            devices_history[device_key]['records'].append(record)
+            devices_history[device_key]['count'] += 1
+        
+        context['devices_history'] = devices_history
+        context['total_records'] = history_records.count()
+        context['currently_isolated_count'] = currently_isolated_count
+        
+        return context

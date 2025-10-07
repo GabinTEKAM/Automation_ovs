@@ -1,6 +1,6 @@
 import concurrent.futures
 from typing import List, Dict 
-from .flows_utils import access_interface_vlan, trunk_interface_vlan, remove_vlan_flows
+from .flows_utils import access_interface_vlan,  trunk_interface_vlan
 
 def configure_vlan_interfaces_parallel(node_id: str, interface_configs: List[Dict]) -> Dict:
     """
@@ -39,8 +39,7 @@ def configure_vlan_interfaces_parallel(node_id: str, interface_configs: List[Dic
         allowed_interfaces = interface_config["allowed_interfaces"]
         
         try:
-            # Remove existing flows for this interface
-            remove_vlan_flows(node_id, interface_name)
+            
             
             success = False
             if mode == "access":
@@ -95,8 +94,6 @@ def configure_vlan_access_ports_parallel(node_id: str, access_ports: List[Dict],
         allowed_interfaces = port_config["allowed_interfaces"]
         
         try:
-            # Remove existing flows for this interface
-            remove_vlan_flows(node_id, port_name)
             
             # Configure access port with explicit forwarding interfaces
             access_success = access_interface_vlan(node_id, port_name, vlan_id, allowed_interfaces)
@@ -146,9 +143,6 @@ def configure_vlan_trunk_ports_parallel(node_id: str, trunk_ports: List[Dict]) -
         allowed_interfaces = port_config["allowed_interfaces"]
 
         try:
-            # Remove existing flows for this interface
-            remove_vlan_flows(node_id, port_name)
-            
             # Configure trunk port with explicit forwarding interfaces
             success = trunk_interface_vlan(node_id, port_name, vlan_id, allowed_interfaces)
             return (port_name, success, None)

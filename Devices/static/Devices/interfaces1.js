@@ -231,6 +231,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const currentVlan = intf.vlan ? String(intf.vlan) : '';
             const allowedVlans = intf.allowed_vlans || [];
             const isTrunk = intf.mode === 'trunk';
+            const isAccess = intf.mode === 'access';
 
             return `
                 <tr data-interface-id="${intf.id}" class="${isTrunk ? 'trunk-configuration' : ''}">
@@ -243,8 +244,8 @@ document.addEventListener('DOMContentLoaded', function() {
                         </select>
                     </td>
                     <td>
-                        <select class="form-select native-vlan-select compact-select" id="nativeVlanSelect_${intf.id}" name="native_vlan_${intf.id}" ${isTrunk ? 'disabled' : ''}>
-                            <option value="">-- VLAN Nativa --</option>
+                        <select class="form-select native-vlan-select compact-select" id="nativeVlanSelect_${intf.id}" name="native_vlan_${intf.id}" ${isAccess ? '' : 'disabled'}>
+                            <option value="">--Seleziona una VLAN--</option>
                             ${generateVlanOptions(isTrunk ? '' : currentVlan)}
                         </select>
                     </td>
@@ -379,7 +380,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     nativeSelect.disabled = true;
                     nativeSelect.value = '';
                 } else if (!this.value || this.value === '') {
-                    // No mode selected: disable native VLAN
+                    // No mode selected: disable and clear native VLAN
                     nativeSelect.disabled = true;
                     nativeSelect.value = '';
                 } else {

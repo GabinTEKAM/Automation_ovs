@@ -8,7 +8,6 @@ from django.utils.decorators import method_decorator
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, redirect
 from Devices.Devices_connect import NetworkDevice
-from Devices.flows_utils import vlan_forwarding_flow
 from .forms import VlanForm
 from .models import VLAN, Apparato
 

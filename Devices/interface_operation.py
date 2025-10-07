@@ -211,7 +211,10 @@ class DeviceConfigAPI(View):
                 node_id = f"openflow:{device.datapath_id}"
                 if not device.datapath_id: 
                     raise ValidationError(f"Node datapath_id not found for device {device.ip_address}")
-                
+                # remove all flows related to vlans first
+                print(f"Removing all existing VLAN flows on device {node_id}")
+                create_classification_flow(node_id)
+                cleanup_table_flows(node_id)
                 # Apply configuration via ODL flows
                 print(f"Configuring OpenFlow device {node_id}")
                 # Note: Reset interfaces (mode=None) are handled automatically by the flow removal
@@ -249,7 +252,6 @@ class DeviceConfigAPI(View):
                     unique_interfaces = {intf['id']: intf for intf in associated_interfaces}.values()
                     vlan_interface_mapping[vlan.vlan_number] = list(unique_interfaces)
 
-                print("VLAN to Interface Mapping:", vlan_interface_mapping)
                 
                 # Prepare access port configurations
                 access_ports = []

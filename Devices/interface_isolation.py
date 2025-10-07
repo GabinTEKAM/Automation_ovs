@@ -9,7 +9,7 @@ from rest_framework.decorators import permission_classes
 from django.utils.decorators import method_decorator
 from django.contrib.auth.decorators import login_required
 from Devices.Devices_connect import NetworkDevice
-from Devices.flows_utils import add_vlan_flow, find_node_by_ip, openflow_isolation
+from Devices.flows_utils import  find_node_by_ip, isolated_interface,  remove_isolated_interface
 from Devices.models import *
 
 
@@ -54,7 +54,7 @@ class InterfaceIsolatedView(View):
             else:
                 node_id = find_node_by_ip(device.ip_address)
                 if node_id:
-                    add_vlan_flow(node_id, vlan_number, interface_name)
+                    remove_isolated_interface(node_id, interface_name)
                     # Update interface status
                     interface.is_isolated = False
                     interface.save()                            
@@ -170,7 +170,8 @@ def interface_isolation(request):
             return Response({"success": False, "error": str(e)}, status=500)
     else:
         try:
-            result = openflow_isolation(target_ip, interface_name, vlan)
+            node_id = f"openflow:{device.datapath_id}"
+            result = isolated_interface(node_id, interface_name)
             if  result: 
                 interface = Interfacce.objects.get(interface_name=interface_name,  device=device) 
                 interface.is_isolated=True

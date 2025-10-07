@@ -208,6 +208,40 @@ class VLAN(models.Model):
     def __str__(self):
         return f"VLAN {self.vlan_number} - {self.vlan_description}"
 
+class Isolation_History(models.Model):
+    """
+    Represents the isolation history for network interfaces.
+    Tracks when interfaces are isolated and reinitialized.
+    
+    Attributes:
+        interface (ForeignKey): Reference to the Interfacce this history belongs to.
+        isolation_date (DateTimeField): Timestamp when the interface was isolated.
+        reinitialization_date (DateTimeField): Timestamp when the interface was reinitialized (optional).
+        notes (TextField): Optional notes about the isolation/reinitialization.
+    """
+    interface = models.ForeignKey(
+        'Interfacce',
+        on_delete=models.CASCADE,
+        related_name='isolation_history'
+    )
+    isolation_date = models.DateTimeField()
+    reinitialization_date = models.DateTimeField(blank=True, null=True)
+    notes = models.TextField(blank=True, null=True)
+
+    class Meta:
+        ordering = ['-isolation_date']
+        verbose_name = "Isolation History"
+        verbose_name_plural = "Isolation Histories"
+
+    def __str__(self):
+        status = "Active" if self.reinitialization_date is None else "Resolved"
+        return f"{self.interface.interface_name} - {status} ({self.isolation_date.strftime('%Y-%m-%d %H:%M')})"
+
+    @property
+    def is_active(self):
+        """Returns True if this isolation is still active (no reinitialization date)"""
+        return self.reinitialization_date is None
+
 class Interfacce(models.Model):
     """
     Represents a network interface associated with a device.
@@ -218,12 +252,18 @@ class Interfacce(models.Model):
         vlan (ForeignKey): Reference to the VLAN associated with this interface.
         is_isolated (BooleanField): Indicates if the interface is isolated.
         mode (CharField): Mode of the interface ('access' or 'trunk').
-        isolation_date (DateTimeField): Timestamp when the interface was isolated.
+    Properties:
+        current_isolation: Returns the active isolation history record if the interface is currently isolated.
+        isolation_count: Returns the total number of isolation events for this interface.
     Methods:
         clean():
             Validates that a VLAN is selected when a mode is specified and that the VLAN belongs to the same device.
         save(*args, **kwargs):
-            Handles automatic setting of isolation_date when the interface is isolated or unisolated, and performs validation on save.
+            Handles automatic creation of isolation history records when the interface is isolated or reinitialized.
+        isolate(notes=None):
+            Manually isolate the interface with optional notes.
+        reinitialize(notes=None):
+            Manually reinitialize the interface with optional notes.
     """
     MODE_CHOICES = [
         ('access', 'Access'),
@@ -244,7 +284,6 @@ class Interfacce(models.Model):
     )
     is_isolated = models.BooleanField(default=False)
     mode = models.CharField(max_length=10, choices=MODE_CHOICES, blank=True, null=True)
-    isolation_date = models.DateTimeField(blank=True,  null=True)
     allowed_vlans = models.ManyToManyField(
         'VLAN',
         blank=True,
@@ -268,16 +307,59 @@ class Interfacce(models.Model):
             if not self.allowed_vlans.filter(pk=self.vlan.pk).exists():
                 raise ValidationError("Native VLAN must be included in the allowed VLANs list for trunk interfaces")
     
+    @property
+    def current_isolation(self):
+        """Returns the active isolation history record if the interface is currently isolated."""
+        return self.isolation_history.filter(reinitialization_date__isnull=True).first()
+    
+    @property
+    def isolation_count(self):
+        """Returns the total number of isolation events for this interface."""
+        return self.isolation_history.count()
+    
+    def isolate(self):
+        """Manually isolate the interface with optional notes."""
+        if not self.is_isolated:
+            self.is_isolated = True
+            self.save()
+            Isolation_History.objects.create(
+                interface=self,
+                isolation_date=timezone.now(),
+                
+            )
+
+    def reinitialize(self):
+        """Manually reinitialize the interface."""
+        if self.is_isolated:
+            # Find the active isolation record and mark it as resolved
+            active_isolation = self.current_isolation
+            if active_isolation:
+                active_isolation.reinitialization_date = timezone.now()
+                active_isolation.save()
+            
+            self.is_isolated = False
+            self.save()
+    
     def save(self, *args, **kwargs):
+        # Check if this is an update and isolation status has changed
         if self.pk:
             old = Interfacce.objects.get(pk=self.pk)
             if not old.is_isolated and self.is_isolated:
-                self.isolation_date = timezone.now()
-            elif not self.is_isolated:
-                self.isolation_date = None  # Optional: clear it if unisolated
-        elif self.is_isolated:
-            self.isolation_date = timezone.now()
-        # automatic validation for  each  creation or  modification
+                # Interface is being isolated
+                super().save(*args, **kwargs)  # Save first to ensure we have a valid instance
+                Isolation_History.objects.create(
+                    interface=self,
+                    isolation_date=timezone.now()
+                )
+                return
+            elif old.is_isolated and not self.is_isolated:
+                # Interface is being reinitialized
+                active_isolation = self.current_isolation
+                if active_isolation:
+                    active_isolation.reinitialization_date = timezone.now()
+                    active_isolation.save()
+        
+        # automatic validation for each creation or modification
         self.clean()
         super().save(*args, **kwargs)
 

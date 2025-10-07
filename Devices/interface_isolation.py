@@ -28,8 +28,24 @@ class InterfaceIsolatedView(View):
     template_name = 'Devices/interfaces_isolated2.html'
     
     def get(self, request):
-        interfaces = Interfacce.objects.all().filter(is_isolated=True).values('id', 'device_id', 'device__device_name', 'isolation_date', 'interface_name', "device__ip_address")
-        return render(request, self.template_name, {'interfaces': interfaces}) 
+        # Get isolated interfaces with their current isolation date from the history
+        interfaces = Interfacce.objects.filter(is_isolated=True).select_related('device', 'current_isolation').values(
+            'id', 
+            'device_id', 
+            'device__device_name', 
+            'interface_name', 
+            'device__ip_address'
+        )
+        
+        # Add isolation date from current isolation history
+        interface_list = []
+        for interface_data in interfaces:
+            interface_obj = Interfacce.objects.get(id=interface_data['id'])
+            current_isolation = interface_obj.current_isolation
+            interface_data['isolation_date'] = current_isolation.isolation_date if current_isolation else None
+            interface_list.append(interface_data)
+            
+        return render(request, self.template_name, {'interfaces': interface_list}) 
     
     def  post(self, request): 
         try: 
@@ -134,7 +150,7 @@ def interface_isolation(request):
         Response: A DRF Response object with:
             - success (bool): True if isolation was successful, False otherwise.
             - message (str): Success or error message.
-            - isolation_date (datetime, optional): The date when the interface was isolated.
+            - isolation_date (datetime, optional): The date when the interface was isolated (from isolation history).
             - error (str, optional): Error message if isolation failed.
 
     Raises:
@@ -164,7 +180,7 @@ def interface_isolation(request):
             interface = Interfacce.objects.get(interface_name=interface_name, device=device)
             interface.is_isolated = True
             interface.save()
-            return Response({"success": True, "message": f"Interface {interface_name} isolated successfully.",  "isolation_date": interface.isolation_date}) 
+            return Response({"success": True, "message": f"Interface {interface_name} isolated successfully.", "isolation_date": interface.current_isolation.isolation_date if interface.current_isolation else None}) 
         except Exception as e:
             print(f"Error isolating interface:{interface_name},  {str(e)}")
             return Response({"success": False, "error": str(e)}, status=500)
@@ -176,7 +192,7 @@ def interface_isolation(request):
                 interface = Interfacce.objects.get(interface_name=interface_name,  device=device) 
                 interface.is_isolated=True
                 interface.save()
-                return Response({"success": True, "message": f"Interface {interface_name} isolated successfully.",  "isolation_date": interface.isolation_date})
+                return Response({"success": True, "message": f"Interface {interface_name} isolated successfully.", "isolation_date": interface.current_isolation.isolation_date if interface.current_isolation else None})
         except Exception as e:
             print(f"Error isolating interface:{interface_name},  {str(e)}")
             return Response({"success": False, "error": str(e)}, status=500)

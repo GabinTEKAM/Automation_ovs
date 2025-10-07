@@ -103,7 +103,15 @@ class DeviceConfigAPI(View):
                 }
                 interfaces_data.append(interface_data)
             # Get isolated interfaces separately
-            interfaces_isolated = Interfacce.objects.filter(device=device, is_isolated=True)
+            interfaces_isolated = Interfacce.objects.filter(device=device, is_isolated=True).select_related('device')
+            interfaces_data_isolated = [{
+                "device_name": intf.device.device_name,
+                "device_ip": intf.device.ip_address,
+                'interface_name': intf.interface_name,
+                'isolation_date': intf.current_isolation.isolation_date if intf.current_isolation else None
+            } for intf in interfaces_isolated]
+            print(f"Isolated interfaces: {list(interfaces_isolated)}")
+            print(f"Isolated interfaces data: {[{'id': intf.id, 'interface_name': intf.interface_name, 'current_isolation': {'isolation_date': intf.current_isolation.isolation_date, 'reinitialization_date': intf.current_isolation.reinitialization_date, 'notes': intf.current_isolation.notes} if intf.current_isolation else None} for intf in interfaces_isolated]}")
             # Get available VLANs for dropdown
             vlans = VLAN.objects.filter(device=device).exclude(vlan_description="security").values('id', 'vlan_number')
             print('interfaces_data', interfaces_data)
@@ -111,7 +119,7 @@ class DeviceConfigAPI(View):
                 'status': 'success',
                 'interfaces': interfaces_data,
                 'vlans': {str(vlan['id']): vlan['vlan_number'] for vlan in vlans},
-                "interfaces_isolated": list(interfaces_isolated),
+                "interfaces_isolated": interfaces_data_isolated,
 
             })
             

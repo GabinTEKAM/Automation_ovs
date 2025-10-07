@@ -329,8 +329,8 @@ document.addEventListener('DOMContentLoaded', function() {
         interfacesIsolated.innerHTML = state.interfaces_isolated
             .map(intf => `
                 <tr>
-                    <td>${intf.device__device_name || ''}</td>
-                    <td>${intf.device__ip_address || ''}</td>
+                    <td>${intf.device_name || ''}</td>
+                    <td>${intf.device_ip || ''}</td>
                     <td>${intf.interface_name || ''}</td>
                     <td>${formatDate(intf.isolation_date) || ''}</td>
                 </tr>`

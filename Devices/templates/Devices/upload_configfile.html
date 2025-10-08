@@ -99,14 +99,6 @@
         </div>
     </div>
 </div>
-<!-- Loading Overlay -->
-<div id="loadingOverlay" class="loadingOverlay">
-    <div class="loadingOverlay-content">
-        <div class="status-spinner"></div>
-        <h3>Verifica raggiungibilità del dispositivo...</h3>
-        <p>Attendere mentre la connessione viene verificata...</p>
-    </div>
-</div>
 <!-- Notifications Toast -->
 <div class="position-fixed bottom-0 end-0 p-3" style="z-index: 11">
     <div id="statusToast" class="toast" role="alert">
@@ -153,13 +145,15 @@
         const statusUrlTemplate = deviceSelect.dataset.statusUrlTemplate; 
         const configUrlTemplate = deviceSelect.dataset.configUrlTemplate;
         function showLoadingOverlay(title = "Verifica raggiungibilità del dispositivo...", message = "Attendere mentre la connessione viene verificata...") {
-            loadingOverlay.classList.add('active'); 
-            loadingOverlay.querySelector('h3').textContent = title;
-            loadingOverlay.querySelector('p').textContent = message;
+            if (window.showGlobalLoading) {
+                window.showGlobalLoading(title, message);
+            }
         }
 
         function hideLoadingOverlay() {
-            loadingOverlay.classList.remove('active');
+            if (window.hideGlobalLoading) {
+                window.hideGlobalLoading();
+            }
         }
 
         function showDeviceDownCard() {
@@ -254,6 +248,8 @@
 
         UploadConfigForm.addEventListener('submit', function(event) {
             const selectedDeviceId = deviceSelect.value;
+            const submitBtn = event.target.querySelector('button[type="submit"]');
+            
             if (!selectedDeviceId) {
                 event.preventDefault();
                 showToast('Selezionare un apparato prima di salvare la configurazione.');
@@ -263,8 +259,11 @@
             }
             else {
                 event.preventDefault();
+                // Disable submit button to prevent double-clicking
+                if (submitBtn) submitBtn.disabled = true;
+                
                 const formData = new FormData(UploadConfigForm);
-                showLoadingOverlay(title = "Caricamento file di configurazione...", message = "Attendere mentre il file viene caricato...");
+                showLoadingOverlay("Caricamento file di configurazione...", "Attendere mentre il file viene caricato...");
                  console.log("Uploading to URL:", UploadConfigForm.action);
                 fetch(UploadConfigForm.action, {
                     method: 'POST',
@@ -275,7 +274,10 @@
                 })
                 .then(response => response.json())
                 .then(data =>  {
-                    hideLoadingOverlay( );
+                    hideLoadingOverlay();
+                    // Re-enable submit button
+                    if (submitBtn) submitBtn.disabled = false;
+                    
                     if (data.success) {
                         
                         console.log("Response data:", data);
@@ -295,6 +297,8 @@
                 })
                 .catch(error => {
                     hideLoadingOverlay();
+                    // Re-enable submit button
+                    if (submitBtn) submitBtn.disabled = false;
                     showToast('Errore di rete durante il caricamento.', 'danger');
                 });
                 

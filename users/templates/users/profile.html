@@ -162,6 +162,14 @@
         });
 
         confirmBtn.addEventListener('click', function() {
+            // Disable button and show loading
+            confirmBtn.disabled = true;
+            confirmBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Aggiornando...';
+            
+            if (window.showGlobalLoading) {
+                window.showGlobalLoading("Aggiornamento profilo...", "Attendere mentre il profilo viene aggiornato...");
+            }
+            
             form.submit();
         });
     });

@@ -708,6 +708,15 @@
         Main wrapper end
     ***********************************-->
 
+    <!-- Global Loading Overlay -->
+    <div id="globalLoadingOverlay" class="loadingOverlay">
+        <div class="loadingOverlay-content">
+            <div class="status-spinner"></div>
+            <h3 id="loadingTitle">Caricamento in corso...</h3>
+            <p id="loadingMessage">Attendere prego...</p>
+        </div>
+    </div>
+
     <!--**********************************
         Scripts
     ***********************************-->
@@ -726,6 +735,27 @@
     
     <!-- Fix for dropdown visibility -->
     <script>
+        // Global Loading Overlay Functions
+        window.showGlobalLoading = function(title = "Caricamento in corso...", message = "Attendere prego...") {
+            const overlay = document.getElementById('globalLoadingOverlay');
+            const titleEl = document.getElementById('loadingTitle');
+            const messageEl = document.getElementById('loadingMessage');
+            
+            if (titleEl) titleEl.textContent = title;
+            if (messageEl) messageEl.textContent = message;
+            
+            if (overlay) {
+                overlay.classList.add('active');
+            }
+        };
+
+        window.hideGlobalLoading = function() {
+            const overlay = document.getElementById('globalLoadingOverlay');
+            if (overlay) {
+                overlay.classList.remove('active');
+            }
+        };
+
         // Prevent conflict between existing scripts and Bootstrap
         document.addEventListener('DOMContentLoaded', function() {
             // Initialize Bootstrap dropdowns

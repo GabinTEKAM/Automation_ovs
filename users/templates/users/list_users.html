@@ -179,14 +179,34 @@
         var submitBtn = document.getElementById('submitProfileBtn');
         var confirmBtn = document.getElementById('confirmUpdateBtn');
         var confirmModal = new bootstrap.Modal(document.getElementById('confirmUpdateModal'));
-        var form = document.querySelector('#editProfileModal form');
+        var editForm = document.querySelector('#editProfileModal form');
+        var deleteForm = document.getElementById('deleteUserForm');
 
         submitBtn.addEventListener('click', function() {
             confirmModal.show();
         });
 
         confirmBtn.addEventListener('click', function() {
-            form.submit();
+            // Disable button and show loading for edit operation
+            confirmBtn.disabled = true;
+            confirmBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Aggiornando...';
+            
+            if (window.showGlobalLoading) {
+                window.showGlobalLoading("Aggiornamento utente...", "Attendere mentre i dati vengono aggiornati...");
+            }
+            
+            editForm.submit();
+        });
+
+        // Add loading overlay for delete operation
+        deleteForm.addEventListener('submit', function(e) {
+            const deleteBtn = deleteForm.querySelector('button[type="submit"]');
+            deleteBtn.disabled = true;
+            deleteBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Eliminando...';
+            
+            if (window.showGlobalLoading) {
+                window.showGlobalLoading("Eliminazione utente...", "Attendere mentre l'utente viene eliminato...");
+            }
         });
     });
 </script> 

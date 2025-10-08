@@ -45,69 +45,7 @@
         color: #dc3545;
     }
 </style>
-<style>
-    /* Overlay styling */
-    .loadingOverlay {
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        background-color: rgba(0, 0, 0, 0.7);
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        z-index: 9999;
-        opacity: 0;
-        pointer-events: none;
-        transition: opacity 0.3s ease;
-    }
 
-    .loadingOverlay.active {
-        opacity: 1;
-        pointer-events: all;
-    }
-
-    .loadingOverlay-content {
-        background-color: rgba(255, 255, 255, 0.05); /* faint glass effect */
-        padding: 2rem;
-        text-align: center;
-        max-width: 400px;
-        width: 90%;
-        color: #ecf0f1;
-        border-radius: 16px;
-        backdrop-filter: blur(8px); /* glassmorphism effect */
-        box-shadow: 0 0 20px rgba(255, 255, 255, 0.2); /* soft glow */
-    }
-
-    .status-spinner {
-        width: 50px;
-        height: 50px;
-        border: 5px solid rgba(255,255,255,0.2);
-        border-top: 5px solid #3498db;
-        border-radius: 50%;
-        animation: spin 1s linear infinite;
-        margin: 0 auto 1.5rem;
-    }
-
-    @keyframes spin {
-        0% { transform: rotate(0deg); }
-        100% { transform: rotate(360deg); }
-    }
-
-    .loadingOverlay h3 {
-        margin-top: 0;
-        color: #ffffff;
-        text-shadow: 0 2px 8px rgba(0,0,0,0.8);
-    }
-
-    .loadingOverlay p {
-        color: rgba(255,255,255,0.9);
-        line-height: 1.5;
-        text-shadow: 0 1px 6px rgba(0,0,0,0.7);
-    }
-
-</style>
 <style>
     /* Enhanced Table Styling */
     .form-table th {
@@ -359,14 +297,6 @@
         </div>
     </div>
 </div>
-<!-- Loading Overlay-->
-<div id="loadingOverlay" class="loadingOverlay">
-    <div class="loadingOverlay-content">
-        <div class="status-spinner"></div>
-        <h3>Registrazione in corso...</h3>
-        <p>Attendere mentre il dispositivo viene registrato...</p>
-    </div>
-</div>
 
 <!-- Status Toast -->
 <div class="position-fixed bottom-0 end-0 p-3" style="z-index: 11">
@@ -557,7 +487,11 @@
             let isValid = true;
             const forms = document.querySelectorAll('#formsContainer .gabino:not(.deleted-row)');
             
-            forms.forEach(row => {
+            console.log("Validating", forms.length, "forms");
+            
+            forms.forEach((row, index) => {
+                console.log("Validating row", index);
+                
                 // Clear previous validation
                 row.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
                 row.querySelectorAll('.invalid-feedback').forEach(el => el.remove());
@@ -570,31 +504,42 @@
                 ];
                 
                 // Protocol-specific fields
-                const protocol = row.querySelector('[name*="-protocol"]').value;
+                const protocolInput = row.querySelector('[name*="-protocol"]');
+                const protocol = protocolInput ? protocolInput.value : '';
+                console.log("Protocol for row", index, ":", protocol);
+                
                 if (protocol === 'SSH') {
                     requiredFields.push(
-                        { name: 'ssh_username', message: 'SSH username _ ' },
-                        { name: 'ssh_password', message: 'SSH password is required' }
+                        { name: 'ssh_username', message: 'SSH username è richiesto' },
+                        { name: 'ssh_password', message: 'SSH password è richiesto' }
                     );
                 } 
                 
                 // Validate each required field
                 requiredFields.forEach(field => {
                     const input = row.querySelector(`[name*="-${field.name}"]`);
-                    if (input && !input.value.trim()) {
-                        markFieldInvalid(input, field.message);
-                        isValid = false;
+                    if (input) {
+                        console.log(`Field ${field.name}:`, input.value);
+                        if (!input.value || !input.value.trim()) {
+                            console.log(`Field ${field.name} is invalid`);
+                            markFieldInvalid(input, field.message);
+                            isValid = false;
+                        }
+                    } else {
+                        console.log(`Field ${field.name} not found`);
                     }
                 });
                 
                 // IP address validation
                 const ipInput = row.querySelector('[name*="-ip_address"]');
                 if (ipInput && ipInput.value && !isValidIP(ipInput.value)) {
+                    console.log("Invalid IP address:", ipInput.value);
                     markFieldInvalid(ipInput, 'Invalid IP address format');
                     isValid = false;
                 }
             });
             
+            console.log("Final validation result:", isValid);
             return isValid;
         }
         
@@ -613,10 +558,47 @@
         
         // Form submission
         saveBtn.addEventListener('click', function() {
-            if (validateForm()) {
-                showLoadingOverlay();
+            // Prevent double-clicking by disabling button and showing loading
+            this.disabled = true;
+            this.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Salvando...';
+            
+            if (window.showGlobalLoading) {
+                window.showGlobalLoading("Registrazione in corso...", "Attendere mentre i dispositivi vengono registrati...");
+            }
+            
+            console.log("Save button clicked, validating form...");
+            
+            // Check if there are any visible forms to validate
+            const visibleForms = document.querySelectorAll('#formsContainer .gabino:not(.deleted-row)');
+            console.log("Found", visibleForms.length, "visible forms");
+            
+            if (visibleForms.length === 0) {
+                console.log("No visible forms found, adding a new one");
+                addFormBtn.click(); // Add a form if none exist
+                // Re-enable button
+                this.disabled = false;
+                this.innerHTML = '<i class="fas fa-save me-2"></i>Salva';
+                if (window.hideGlobalLoading) {
+                    window.hideGlobalLoading();
+                }
+                showToast('Aggiungere almeno un dispositivo prima di salvare', 'warning');
+                return;
+            }
+            
+            const validationResult = validateForm();
+            console.log("Validation result:", validationResult);
+            
+            if (validationResult) {
+                console.log("Form is valid, submitting...");
                 document.getElementById('deviceForm').submit();
             } else {
+                console.log("Form validation failed");
+                // Re-enable button if validation fails
+                this.disabled = false;
+                this.innerHTML = '<i class="fas fa-save me-2"></i>Salva';
+                if (window.hideGlobalLoading) {
+                    window.hideGlobalLoading();
+                }
                 showToast('Si prega di correggere gli errori prima di inviare', 'danger');
             }
         });
@@ -624,6 +606,15 @@
         // CSV Import Handling
         document.getElementById('csvImportForm').addEventListener('submit', async function(e) {
             e.preventDefault();
+            const submitBtn = e.target.querySelector('button[type="submit"]');
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Caricando...';
+            }
+            
+            if (window.showGlobalLoading) {
+                window.showGlobalLoading("Importazione CSV...", "Attendere mentre i dati vengono elaborati...");
+            }
             
             const formData = new FormData();
             formData.append('csv_file', document.querySelector('#csvImportForm input[type="file"]').files[0]);
@@ -646,6 +637,15 @@
                 }
             } catch (error) {
                 showToast("Errore di rete durante l'importazione del CSV", "danger");
+            } finally {
+                // Re-enable button and hide loading
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '<i class="fas fa-upload me-2"></i>Visualiza dati file';
+                }
+                if (window.hideGlobalLoading) {
+                    window.hideGlobalLoading();
+                }
             }
         });
         
@@ -683,6 +683,13 @@
         
         // Confirm CSV Import
         document.getElementById('confirmImportBtn').addEventListener('click', function() {
+            this.disabled = true;
+            this.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Importando...';
+            
+            if (window.showGlobalLoading) {
+                window.showGlobalLoading("Importazione in corso...", "Attendere mentre i dispositivi vengono aggiunti...");
+            }
+            
             const modal = bootstrap.Modal.getInstance('#csvPreviewModal');
             modal.hide();
             
@@ -699,6 +706,14 @@
                     const validDevices = data.devices.filter(device => validateCsvRow(device));
                     addDevicesToFormset(validDevices);
                     showToast(`${validDevices.length} apparati importati`, 'success');
+                }
+            })
+            .finally(() => {
+                // Re-enable button and hide loading
+                this.disabled = false;
+                this.innerHTML = '<i class="fas fa-check me-2"></i>Importa Righe';
+                if (window.hideGlobalLoading) {
+                    window.hideGlobalLoading();
                 }
             });
         });
@@ -750,15 +765,6 @@
             
             // Update form count
             totalForms.value = formCount + devices.length;
-        }
-        function showLoadingOverlay() {
-            const overlay = document.getElementById('loadingOverlay');
-            overlay.classList.add('active')
-        }
-
-        function hideLoadingOverlay() {
-            const overlay = document.getElementById('loadingOverlay');
-            overlay.classList.remove('active');
         }
         
         // Initialize

@@ -181,15 +181,6 @@
     </div>
 </div>
 
-<!-- Loading Overlay-->
-<div id="loadingOverlay" class="loadingOverlay">
-    <div class="loadingOverlay-content">
-        <div class="status-spinner"></div>
-        <h3>Verifica raggiungibilità del dispositivo...</h3>
-        <p>Attendere mentre la connessione viene verificata...</p>
-    </div>
-</div>
-
 <!-- Modal d'aperçu CSV -->
 <div class="modal fade" id="csvPreviewModal" tabindex="-1">
     <div class="modal-dialog modal-lg">
@@ -261,8 +252,24 @@
             const addBtn = document.getElementById('addVlanBtn');
             const totalForms = document.getElementById('id_form-TOTAL_FORMS');
             const csvForm = document.getElementById('csvImportForm');
+            const vlanForm = document.getElementById('vlanForm');
             const csvPreviewModal = new bootstrap.Modal(document.getElementById('csvPreviewModal'));
             // Remove csvPreviewContainer and confirmCsvBtn since they do not exist
+
+            // VLAN Form submission handler to prevent double-clicking
+            if (vlanForm) {
+                vlanForm.addEventListener('submit', function(e) {
+                    const submitBtn = document.querySelector('button[form="vlanForm"]');
+                    if (submitBtn) {
+                        submitBtn.disabled = true;
+                        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Salvando...';
+                    }
+                    
+                    if (window.showGlobalLoading) {
+                        window.showGlobalLoading("Salvando VLAN...", "Attendere mentre le VLAN vengono salvate...");
+                    }
+                });
+            }
 
             function getVisibleRows() {
                 return Array.from(document.querySelectorAll('.vlan-form-row:not(.deleted-row)'));
@@ -412,10 +419,19 @@
             csvForm.addEventListener('submit', async function(e) {
                 e.preventDefault();
                 const file = document.getElementById('csvFile').files[0];
+                const submitBtn = e.target.querySelector('button[type="submit"]');
+                
                 if (!file) {
-                    showToast("Seleziona un file CSV", "warning");
+                    showToast('Selezionare un file CSV', 'warning');
                     return;
                 }
+                
+                // Disable submit button to prevent double-clicking
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Caricando...';
+                }
+                
                 try {
                     const text = await file.text();
                     const lines = text.split(/\r?\n/).filter(line => line.trim());
@@ -444,6 +460,12 @@
                 } catch (error) {
                     showToast("Errore durante l'elaborazione del file CSV", 'danger');
                     console.error(error);
+                } finally {
+                    // Re-enable submit button
+                    if (submitBtn) {
+                        submitBtn.disabled = false;
+                        submitBtn.innerHTML = '<i class="fas fa-upload me-2"></i>Importa CSV';
+                    }
                 }
             });
 
@@ -480,15 +502,17 @@
                     return null;
                 }
             }
-            // Show loading overlay
-            function showLoadingOverlay() {
-                const overlay = document.getElementById('loadingOverlay');
-                overlay.classList.add('active');
+            // Show loading overlay using global function
+            function showLoadingOverlay(title = "Verifica raggiungibilità del dispositivo...", message = "Attendere mentre la connessione viene verificata...") {
+                if (window.showGlobalLoading) {
+                    window.showGlobalLoading(title, message);
+                }
             }
-            // Hide loading overlay
+            // Hide loading overlay using global function
             function hideLoadingOverlay() {
-                const overlay = document.getElementById('loadingOverlay');
-                overlay.classList.remove('active');
+                if (window.hideGlobalLoading) {
+                    window.hideGlobalLoading();
+                }
             }
 
             // Device select change → check status → submit

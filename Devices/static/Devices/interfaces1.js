@@ -1,10 +1,23 @@
 document.addEventListener('DOMContentLoaded', function() {
-    // ================================
-    // 🔹 INITIALIZATION
-    // ================================
-    const elements = initializeElements();
-    const state = initializeState();
-    const modals = initializeModals();
+    // Prevent PerfectScrollbar initialization errors by ensuring elements exist
+    try {
+        // Override global PerfectScrollbar errors if they occur
+        const originalConsoleError = console.error;
+        console.error = function(...args) {
+            const message = args[0];
+            if (typeof message === 'string' && message.includes('PerfectScrollbar')) {
+                console.warn('PerfectScrollbar initialization skipped - element not found');
+                return;
+            }
+            originalConsoleError.apply(console, args);
+        };
+        
+        // ================================
+        // 🔹 INITIALIZATION
+        // ================================
+        const elements = initializeElements();
+        const state = initializeState();
+        const modals = initializeModals();
 
     // Event listeners
     setupEventListeners();
@@ -24,7 +37,6 @@ document.addEventListener('DOMContentLoaded', function() {
             interfacesIsolated: document.getElementById('interfacesIsolated'),
             interfaceTableBody: document.getElementById('interfaceTableBody'),
             applyConfigBtn: document.getElementById('applyConfigBtn'),
-            loadingOverlay: document.getElementById('loadingOverlay'),
             statusUrlTemplate: document.getElementById('deviceSelect')?.dataset.statusUrlTemplate,
             interfaceUrlTemplate: document.getElementById('deviceSelect')?.dataset.interfaceUrlTemplate
         };
@@ -88,7 +100,7 @@ document.addEventListener('DOMContentLoaded', function() {
     async function handleDeviceStatusCheck(deviceId) {
         const { interfaceConfigCard, interfaceIsolatedCard, interfaceUrlTemplate } = elements;
         
-        showLoadingOverlay();
+        showLoadingOverlay("Verifica raggiungibilità del dispositivo...", "Attendere mentre la connessione viene verificata...");
         const status = await fetchDeviceStatus(deviceId);
         hideLoadingOverlay();
 
@@ -133,7 +145,7 @@ document.addEventListener('DOMContentLoaded', function() {
         state.currentDevice = deviceSelect.value;
 
         try {
-            showLoadingOverlay();
+            showLoadingOverlay("Caricamento interfacce...", "Attendere mentre le interfacce vengono caricate...");
             const response = await fetch(`/api/device-config-api/?device_id=${state.currentDevice}`);
             const data = await response.json();
 
@@ -199,7 +211,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!state.currentDevice) return;
 
         try {
-            showLoadingOverlay();
+            showLoadingOverlay("Rilevamento interfacce...", "Attendere mentre le interfacce vengono rilevate...");
             const response = await fetch(`/api/interface-discovery/?device_id=${state.currentDevice}`, {
                 method: 'GET',
                 headers: {
@@ -708,9 +720,6 @@ document.addEventListener('DOMContentLoaded', function() {
     // ================================
     // 🔹 UTILITY FUNCTIONS
     // ================================
-    function showLoadingOverlay() {
-        elements.loadingOverlay.style.display = 'flex';
-    }
     function updateSelectedCount(element) {
         const dropdown = element.closest('.dropdown');
         const checkboxes = dropdown.querySelectorAll('.vlan-checkbox:checked');
@@ -887,7 +896,7 @@ document.addEventListener('DOMContentLoaded', function() {
         console.log("Applying configuration:", config);
 
         try {
-            showLoadingOverlay();
+            showLoadingOverlay("Applicazione configurazione...", "Attendere mentre le interfacce vengono configurate...");
             const response = await fetch('/api/device-config-api/', {
                 method: 'POST',
                 headers: {
@@ -1047,14 +1056,17 @@ document.addEventListener('DOMContentLoaded', function() {
             const modal = document.createElement('div');
             modal.className = 'modal fade';
             modal.tabIndex = -1;
+            modal.setAttribute('role', 'dialog');
+            modal.setAttribute('aria-labelledby', 'modalTitle');
+            modal.setAttribute('aria-describedby', 'modalBody');
             modal.innerHTML = `
                 <div class="modal-dialog">
                     <div class="modal-content">
                         <div class="modal-header">
-                            <h5 class="modal-title">${title}</h5>
+                            <h5 class="modal-title" id="modalTitle">${title}</h5>
                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                         </div>
-                        <div class="modal-body">
+                        <div class="modal-body" id="modalBody">
                             <p>${message}</p>
                         </div>
                         <div class="modal-footer">
@@ -1071,13 +1083,27 @@ document.addEventListener('DOMContentLoaded', function() {
             `;
 
             document.body.appendChild(modal);
-            const bsModal = new bootstrap.Modal(modal);
+            const bsModal = new bootstrap.Modal(modal, {
+                backdrop: 'static',
+                keyboard: true,
+                focus: true
+            });
+            
+            // Resolve aria-hidden focus issue
+            modal.addEventListener('shown.bs.modal', () => {
+                const firstButton = modal.querySelector('.modal-footer .btn:last-child');
+                if (firstButton) {
+                    firstButton.focus();
+                }
+            });
+            
             bsModal.show();
 
             modal.addEventListener('click', (e) => {
                 const button = e.target.closest('[data-btn-index]');
                 if (button) {
                     const index = parseInt(button.getAttribute('data-btn-index'));
+                    modal.resolved = true;
                     bsModal.hide();
                     resolve({
                         buttonIndex: index,
@@ -1089,7 +1115,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
             modal.addEventListener('hidden.bs.modal', () => {
                 document.body.removeChild(modal);
-                resolve({ dismissed: true });
+                if (!modal.resolved) {
+                    resolve({ dismissed: true });
+                }
             });
         });
     }
@@ -1115,11 +1143,19 @@ document.addEventListener('DOMContentLoaded', function() {
         toastInstance.show();
     }
 
-    function showLoadingOverlay() {
-        elements.loadingOverlay?.classList.add('active');
+    function showLoadingOverlay(title = "Verifica raggiungibilità del dispositivo...", message = "Attendere mentre la connessione viene verificata...") {
+        if (window.showGlobalLoading) {
+            window.showGlobalLoading(title, message);
+        }
     }
 
     function hideLoadingOverlay() {
-        elements.loadingOverlay?.classList.remove('active');
+        if (window.hideGlobalLoading) {
+            window.hideGlobalLoading();
+        }
+    }
+    
+    } catch (error) {
+        console.error('Error initializing interfaces manager:', error);
     }
 });

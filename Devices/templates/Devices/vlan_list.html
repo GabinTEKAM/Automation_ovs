@@ -288,6 +288,11 @@ document.addEventListener('DOMContentLoaded', function() {
     // VLAN Edit Modal Handling
     document.querySelectorAll('.edit-vlan-btn').forEach(btn => {
         btn.addEventListener('click', async function() {
+            // Prevent double-clicking
+            this.disabled = true;
+            const originalText = this.innerHTML;
+            this.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading...';
+            
             const vlanId = this.dataset.vlanId;
             const vlanNumber = this.dataset.vlanNumber;
             const vlanDescription = this.dataset.vlanDescription;
@@ -321,12 +326,21 @@ document.addEventListener('DOMContentLoaded', function() {
                 // Handle form submission
                 await handleVlanEdit(result.formData, vlanId, result.modal);
             }
+            
+            // Re-enable button
+            this.disabled = false;
+            this.innerHTML = originalText;
         });
     });
 
     // VLAN Delete Handling
     document.querySelectorAll('.delete-vlan-btn').forEach(btn => {
         btn.addEventListener('click', async function() {
+            // Prevent double-clicking
+            this.disabled = true;
+            const originalText = this.innerHTML;
+            this.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading...';
+            
             const vlanId = this.dataset.vlanId;
             const vlanNumber = this.dataset.vlanNumero;
             
@@ -342,11 +356,20 @@ document.addEventListener('DOMContentLoaded', function() {
             if (!result.dismissed && result.buttonIndex === 1) {
                 await handleVlanDelete(vlanId);
             }
+            
+            // Re-enable button
+            this.disabled = false;
+            this.innerHTML = originalText;
         });
     });
 
     // Handle VLAN Edit submission
     async function handleVlanEdit(formData, vlanId, modal) {
+        // Show global loading
+        if (window.showGlobalLoading) {
+            window.showGlobalLoading("Aggiornamento VLAN...", "Attendere mentre la VLAN viene aggiornata...");
+        }
+        
         // Clear previous errors
         const numberInput = document.getElementById('vlan_number_edit');
         const descriptionInput = document.getElementById('vlan_description_edit');
@@ -408,11 +431,21 @@ document.addEventListener('DOMContentLoaded', function() {
         } catch (error) {
             console.error('Error:', error);
             showToast(error.message || 'Si è verificato un errore durante la richiesta', 'danger');
+        } finally {
+            // Hide global loading
+            if (window.hideGlobalLoading) {
+                window.hideGlobalLoading();
+            }
         }
     }
 
     // Handle VLAN Delete
     async function handleVlanDelete(vlanId) {
+        // Show global loading
+        if (window.showGlobalLoading) {
+            window.showGlobalLoading("Eliminazione VLAN...", "Attendere mentre la VLAN viene eliminata...");
+        }
+        
         const finalUrl = "{% url 'vlan-delete' 0 %}".replace("0", vlanId);
         
         try {
@@ -438,6 +471,11 @@ document.addEventListener('DOMContentLoaded', function() {
         } catch (error) {
             console.error('Error:', error);
             showToast("Si è verificato un errore durante l'eliminazione", 'danger');
+        } finally {
+            // Hide global loading
+            if (window.hideGlobalLoading) {
+                window.hideGlobalLoading();
+            }
         }
     }
 });

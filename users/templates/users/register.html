@@ -140,7 +140,7 @@
                     
                 </fieldset>
                 <div class="form-group text-center mt-4">
-                    <button class="btn btn-primary btn-lg" type="submit">
+                    <button class="btn btn-primary btn-lg" type="submit" id="registerBtn">
                         <i class="fas fa-save me-2"></i>Salva
                     </button>
                 </div>
@@ -148,5 +148,26 @@
         </div>
     </div>
 
-                        
 {% endblock content %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const registerForm = document.querySelector('form');
+    const submitBtn = document.getElementById('registerBtn');
+    
+    registerForm.addEventListener('submit', function(e) {
+        // Prevent double-clicking by disabling button and showing loading
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Registrazione in corso...';
+        
+        if (window.showGlobalLoading) {
+            window.showGlobalLoading("Registrazione utente...", "Attendere mentre l'utente viene registrato...");
+        }
+        
+        // Allow form to submit normally
+        // If there are validation errors, the page will reload and button will be re-enabled
+    });
+});
+</script>
+{% endblock extra_js %}

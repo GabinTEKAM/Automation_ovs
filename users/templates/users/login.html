@@ -7,58 +7,545 @@
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Focus - Bootstrap Admin Dashboard </title>
+    <title>Login - Network Management System</title>
     <!-- Favicon icon -->
-    <link href=" {% static '/css/style.css' %}" rel="stylesheet">
+    <link rel="icon" type="image/png" sizes="16x16" href="{% static '/images/favicon.png' %}">
+    
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <style>
+        /* Design System Variables */
+        :root {
+            --primary-gradient: linear-gradient(135deg, #1a2a6c, #2b5876, #4e4376);
+            --primary-color: #1a2a6c;
+            --secondary-color: #2b5876;
+            --accent-color: #4e4376;
+            --success-color: #28a745;
+            --warning-color: #ffc107;
+            --danger-color: #dc3545;
+            --light-bg: #f8f9fa;
+            --white: #ffffff;
+            --text-dark: #333333;
+            --text-muted: #6c757d;
+        }
 
+        body {
+            background: var(--primary-gradient);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* Animated background particles */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                radial-gradient(circle at 25% 25%, rgba(255, 255, 255, 0.1) 2px, transparent 2px),
+                radial-gradient(circle at 75% 75%, rgba(255, 255, 255, 0.1) 1px, transparent 1px);
+            background-size: 100px 100px, 50px 50px;
+            animation: float 20s ease-in-out infinite;
+            z-index: 1;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px) translateX(0px); }
+            33% { transform: translateY(-30px) translateX(20px); }
+            66% { transform: translateY(30px) translateX(-20px); }
+        }
+
+        .login-container {
+            position: relative;
+            z-index: 2;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem 1rem;
+        }
+
+        .login-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(20px);
+            border-radius: 24px;
+            box-shadow: 
+                0 25px 50px rgba(0, 0, 0, 0.2),
+                0 0 0 1px rgba(255, 255, 255, 0.1);
+            padding: 3rem;
+            width: 100%;
+            max-width: 480px;
+            border: none;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .login-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 6px;
+            background: var(--primary-gradient);
+            border-radius: 24px 24px 0 0;
+        }
+
+        .brand-section {
+            text-align: center;
+            margin-bottom: 2.5rem;
+        }
+
+        .brand-logo {
+            max-height: 80px;
+            width: auto;
+            margin-bottom: 1.5rem;
+            filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.1));
+        }
+
+        .brand-title {
+            color: var(--primary-color);
+            font-size: 1.75rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            background: var(--primary-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .brand-subtitle {
+            color: var(--text-muted);
+            font-size: 1rem;
+            font-weight: 400;
+        }
+
+        .form-section {
+            margin-bottom: 2rem;
+        }
+
+        .form-title {
+            color: var(--primary-color);
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 2rem;
+            text-align: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .form-title i {
+            margin-right: 0.75rem;
+            font-size: 1.25rem;
+            background: var(--primary-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-label {
+            font-weight: 600;
+            color: var(--primary-color);
+            margin-bottom: 0.75rem;
+            display: flex;
+            align-items: center;
+        }
+
+        .form-label i {
+            margin-right: 0.5rem;
+            color: var(--secondary-color);
+        }
+
+        .form-control {
+            border: 2px solid #e9ecef;
+            border-radius: 12px;
+            padding: 1rem 1.25rem;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            background: var(--white);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+
+        .form-control:focus {
+            border-color: var(--primary-color);
+            box-shadow: 
+                0 0 0 0.25rem rgba(26, 42, 108, 0.15),
+                0 4px 12px rgba(0, 0, 0, 0.1);
+            background: var(--white);
+        }
+
+        .form-control::placeholder {
+            color: var(--text-muted);
+            opacity: 0.8;
+        }
+
+        .btn-login {
+            background: var(--primary-gradient);
+            border: none;
+            border-radius: 12px;
+            padding: 1rem 2rem;
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: white;
+            width: 100%;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(26, 42, 108, 0.3);
+            margin-bottom: 1.5rem;
+        }
+
+        .btn-login:hover {
+            background: linear-gradient(135deg, #2a3a7c, #3b6886, #5e5386);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(26, 42, 108, 0.4);
+            color: white;
+        }
+
+        .btn-login:active {
+            transform: translateY(0);
+        }
+
+        .forgot-password {
+            text-align: center;
+            margin-top: 1rem;
+        }
+
+        .forgot-password a {
+            color: var(--secondary-color);
+            text-decoration: none;
+            font-weight: 500;
+            transition: all 0.2s ease;
+        }
+
+        .forgot-password a:hover {
+            color: var(--primary-color);
+            text-decoration: underline;
+        }
+
+        .signup-section {
+            text-align: center;
+            padding-top: 2rem;
+            border-top: 1px solid #e9ecef;
+            margin-top: 2rem;
+        }
+
+        .signup-text {
+            color: var(--text-muted);
+            margin-bottom: 1rem;
+        }
+
+        .btn-signup {
+            background: transparent;
+            border: 2px solid var(--primary-color);
+            border-radius: 12px;
+            padding: 0.75rem 2rem;
+            color: var(--primary-color);
+            font-weight: 600;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+        }
+
+        .btn-signup:hover {
+            background: var(--primary-color);
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(26, 42, 108, 0.2);
+        }
+
+        .btn-signup i {
+            margin-right: 0.5rem;
+        }
+
+        /* Error messages styling */
+        .errorlist {
+            list-style: none;
+            padding: 0;
+            margin: 0.5rem 0;
+        }
+
+        .errorlist li {
+            background: linear-gradient(135deg, #f8d7da, #dc3545);
+            color: #721c24;
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            margin-bottom: 0.5rem;
+            font-size: 0.9rem;
+            border-left: 4px solid var(--danger-color);
+        }
+
+        /* Success messages */
+        .alert {
+            border-radius: 12px;
+            border: none;
+            padding: 1rem 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .alert-success {
+            background: linear-gradient(135deg, #d4edda, #28a745);
+            color: #155724;
+            border-left: 4px solid var(--success-color);
+        }
+
+        /* Loading state */
+        .btn-login:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+
+        .btn-login.loading {
+            position: relative;
+        }
+
+        .btn-login.loading::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border: 2px solid transparent;
+            border-top: 2px solid white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            right: 1rem;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        @keyframes spin {
+            0% { transform: translateY(-50%) rotate(0deg); }
+            100% { transform: translateY(-50%) rotate(360deg); }
+        }
+
+        /* Responsive design */
+        @media (max-width: 576px) {
+            .login-container {
+                padding: 1rem;
+            }
+            
+            .login-card {
+                padding: 2rem 1.5rem;
+                border-radius: 16px;
+            }
+            
+            .brand-title {
+                font-size: 1.5rem;
+            }
+            
+            .form-title {
+                font-size: 1.25rem;
+            }
+        }
+
+        /* Accessibility improvements */
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+
+        /* High contrast mode support */
+        @media (prefers-contrast: high) {
+            .login-card {
+                background: white;
+                border: 2px solid var(--primary-color);
+            }
+            
+            .form-control {
+                border-width: 2px;
+            }
+        }
+    </style>
 </head>
 
 <body class="h-100">
-    <div class="authincation h-100">
-        <div class="container-fluid h-100">
-            <div class="row justify-content-center h-100 align-items-center">
-                <div class="col-md-6">
-                    <div class="authincation-content">
-                        <div class="row no-gutters">
-                            <div class="col-xl-12">
-                                <div class="auth-form">
-                                    <h4 class="text-center mb-4">Sign in your account</h4>
-                                    <form method="POST">
-                                        {% csrf_token %}
-                                        <fieldset class="form-group">
-                                            <legend class="border-bottom mb-4">Log In</legend>
-                                            {{ form.as_p }}
-                                        </fieldset>
-                                        <div class="form-group">
-                                            <button class="btn btn-outline-info" type="submit">Login</button>
-                                            <small class="text-muted ml-2">
-                                            <a href="">Forgot Password?</a>
-                                            </small>
-                                        </div>
-                                    </form>
-                                    <div class="border-top pt-3">
-                                        <small class="text-muted">
-                                            Need An Account? <a class="ml-2" href="{% url 'register' %}">Sign Up Now</a>
-                                        </small>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+    <div class="login-container">
+        <div class="login-card">
+            <!-- Brand Section -->
+            <div class="brand-section">
+                <img src="{% static '/images/exprivia320.png' %}" alt="Exprivia" class="brand-logo">
+                <h1 class="brand-title">Network Management</h1>
+                <p class="brand-subtitle">Sistema di Gestione della Rete</p>
             </div>
+
+            <!-- Login Form -->
+            <div class="form-section">
+                <h2 class="form-title">
+                    <i class="fas fa-sign-in-alt"></i>
+                    Accesso al Sistema
+                </h2>
+
+                {% if messages %}
+                    {% for message in messages %}
+                        <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+
+                <form method="POST" id="loginForm">
+                    {% csrf_token %}
+                    
+                    <div class="form-group">
+                        <label for="{{ form.username.id_for_label }}" class="form-label">
+                            <i class="fas fa-user"></i>
+                            {{ form.username.label }}
+                        </label>
+                        {{ form.username }}
+                        {% if form.username.errors %}
+                            <ul class="errorlist">
+                                {% for error in form.username.errors %}
+                                    <li>{{ error }}</li>
+                                {% endfor %}
+                            </ul>
+                        {% endif %}
+                    </div>
+
+                    <div class="form-group">
+                        <label for="{{ form.password.id_for_label }}" class="form-label">
+                            <i class="fas fa-lock"></i>
+                            {{ form.password.label }}
+                        </label>
+                        {{ form.password }}
+                        {% if form.password.errors %}
+                            <ul class="errorlist">
+                                {% for error in form.password.errors %}
+                                    <li>{{ error }}</li>
+                                {% endfor %}
+                            </ul>
+                        {% endif %}
+                    </div>
+
+                    {% if form.non_field_errors %}
+                        <ul class="errorlist">
+                            {% for error in form.non_field_errors %}
+                                <li>{{ error }}</li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+
+                    <button type="submit" class="btn btn-login" id="loginBtn">
+                        <i class="fas fa-sign-in-alt me-2"></i>
+                        Accedi
+                    </button>
+
+                    <!--
+                    <div class="forgot-password">
+                        <a href="#" onclick="alert('Contattare l\'amministratore di sistema per il reset della password')">
+                            <i class="fas fa-question-circle me-1"></i>
+                            Password dimenticata?
+                        </a>
+                    </div>
+                    -->
+                </form>
+            </div>
+
+            <!-- Signup Section
+                <div class="signup-section">
+                    <p class="signup-text">Non hai ancora un account?</p>
+                    <a href="{% url 'register' %}" class="btn-signup">
+                        <i class="fas fa-user-plus"></i>
+                        Registrati Ora
+                    </a>
+                </div>
+             -->
         </div>
     </div>
 
+    <!-- Scripts -->
+    <!-- Bootstrap 5 JS Bundle -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const loginForm = document.getElementById('loginForm');
+            const loginBtn = document.getElementById('loginBtn');
+            const usernameField = document.querySelector('#{{ form.username.id_for_label }}');
+            const passwordField = document.querySelector('#{{ form.password.id_for_label }}');
 
-    <!--**********************************
-        Scripts
-    ***********************************-->
-    <!-- Required vendors -->
-    <script src="{% static '/vendor/global/global.min.js' %} "></script>
-    <script src="{% static '/js/quixnav-init.js' %} "></script>
-    <script src="{% static '/js/custom.min.js' %}"></script>
+            // Add Bootstrap classes to form fields
+            if (usernameField) {
+                usernameField.classList.add('form-control');
+                usernameField.placeholder = 'Inserisci il tuo username';
+            }
+            
+            if (passwordField) {
+                passwordField.classList.add('form-control');
+                passwordField.placeholder = 'Inserisci la tua password';
+            }
 
+            // Form submission with loading state
+            if (loginForm) {
+                loginForm.addEventListener('submit', function() {
+                    loginBtn.classList.add('loading');
+                    loginBtn.disabled = true;
+                    loginBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Accesso in corso...';
+                });
+            }
+
+            // Auto-focus on username field
+            if (usernameField) {
+                usernameField.focus();
+            }
+
+            // Enter key handling
+            if (passwordField) {
+                passwordField.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter') {
+                        loginForm.submit();
+                    }
+                });
+            }
+
+            // Add floating label effect
+            function addFloatingLabel(field, label) {
+                if (field && field.value) {
+                    label.style.transform = 'translateY(-1.5rem) scale(0.85)';
+                    label.style.color = 'var(--primary-color)';
+                }
+
+                field.addEventListener('focus', function() {
+                    label.style.transform = 'translateY(-1.5rem) scale(0.85)';
+                    label.style.color = 'var(--primary-color)';
+                });
+
+                field.addEventListener('blur', function() {
+                    if (!field.value) {
+                        label.style.transform = 'translateY(0) scale(1)';
+                        label.style.color = 'var(--text-muted)';
+                    }
+                });
+            }
+
+            // Error animation
+            const errorLists = document.querySelectorAll('.errorlist');
+            errorLists.forEach(function(errorList) {
+                errorList.style.opacity = '0';
+                errorList.style.transform = 'translateY(-10px)';
+                setTimeout(function() {
+                    errorList.style.transition = 'all 0.3s ease';
+                    errorList.style.opacity = '1';
+                    errorList.style.transform = 'translateY(0)';
+                }, 100);
+            });
+        });
+    </script>
 </body>
 
 </html>

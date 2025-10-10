@@ -583,9 +583,41 @@ class InterfaceDiscoveryView(View):
         try:
             device = Apparato.objects.get(id=device_id) 
             if  device.protocol != "SSH":
-                return JsonResponse({'status': 'error', 'message': 'Only SSH devices supported'}, status=400)
+                # Handle OpenFlow devices
+                try:
+                    # Get device parameters from ODL
+                    device_params = get_devices_params(device.ip_address)
+
+                    if device_params: 
+                        device_dpid = device_params['datapath_id']
+                        interfaces = device_params["Interfaces"]
+                        print(f"Processing OpenFlow device {device_id} with DPID {device_dpid} and interfaces {interfaces}")
+                        
+                        # Clear existing interfaces first
+                        Interfacce.objects.filter(device=device).delete() 
+                        
+                        # Create new interfaces
+                        Interfacce.objects.bulk_create([
+                            Interfacce(device=device, interface_name=name, vlan=None)
+                            for name in interfaces
+                        ])
+                        
+                        # Update device datapath_id
+                        device.datapath_id = device_dpid
+                        device.save()
+                        
+                        print(f"Successfully discovered {len(interfaces)} interfaces for OpenFlow device")
+                        return redirect('interface-manager', device_id=device.id)
+                    else:
+                        print(f"No matching datapath for device  with IP {device.ip_address}")
+                        return JsonResponse({'status': 'error', 'message': 'No matching datapath found in ODL'}, status=400)
+                        
+                except Exception as e:
+                    print(f"Error processing OpenFlow device {device_id}: {str(e)}")
+                    return JsonResponse({'status': 'error', 'message': f'OpenFlow discovery failed: {str(e)}'}, status=400)
             
             else:
+                # Handle SSH devices
                 Interfaces = collect_interfaces(request, device)
                 if not Interfaces[0]:
                     return JsonResponse({'status': 'error', 'message': collect_interfaces[1]}, status=400)

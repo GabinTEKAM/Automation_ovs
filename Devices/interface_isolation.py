@@ -51,7 +51,12 @@ class InterfaceIsolatedView(View):
         try: 
             interface_id  = json.loads(request.body)["interface_id"]
             interface = Interfacce.objects.get(id= interface_id)
-            interface_name,  device, vlan_number = interface.interface_name, interface.device,  interface.vlan.vlan_number 
+            if interface.vlan is None:
+                vlan_number = None
+            else:
+                vlan_number = interface.vlan.vlan_number
+
+            interface_name,  device = interface.interface_name, interface.device
             if  device.protocol=="SSH": 
             # Connect to device and apply configuration
                 netmiko_params = { 
@@ -70,10 +75,13 @@ class InterfaceIsolatedView(View):
             else:
                 node_id = find_node_by_ip(device.ip_address)
                 if node_id:
+                    # Remove isolation flow from OpenFlow device
                     remove_isolated_interface(node_id, interface_name)
-                    # Update interface status
-                    interface.is_isolated = False
-                    interface.save()                            
+                    
+                    # Update interface status using update() to bypass validation
+                    # since we're only changing the isolation status
+                    Interfacce.objects.filter(id=interface.id).update(is_isolated=False)
+                    
                     return JsonResponse({"success": "success"})
         except Exception as e:
             print(f"Error removing isolation: {str(e)}")
@@ -176,10 +184,11 @@ def interface_isolation(request):
             }
             connection = NetworkDevice(netmiko_params)
             connection.assign_interf_vlan_access([{"interface_name": interface_name, "vlan_id": vlan}])
-            # # Update interface status
+            # Update interface status using update() to bypass validation
+            Interfacce.objects.filter(interface_name=interface_name, device=device).update(is_isolated=True)
+            
+            # Get the updated interface for response
             interface = Interfacce.objects.get(interface_name=interface_name, device=device)
-            interface.is_isolated = True
-            interface.save()
             return Response({"success": True, "message": f"Interface {interface_name} isolated successfully.", "isolation_date": interface.current_isolation.isolation_date if interface.current_isolation else None}) 
         except Exception as e:
             print(f"Error isolating interface:{interface_name},  {str(e)}")
@@ -189,9 +198,11 @@ def interface_isolation(request):
             node_id = f"openflow:{device.datapath_id}"
             result = isolated_interface(node_id, interface_name)
             if  result: 
+                # Update interface status using update() to bypass validation
+                Interfacce.objects.filter(interface_name=interface_name, device=device).update(is_isolated=True)
+                
+                # Get the updated interface for response
                 interface = Interfacce.objects.get(interface_name=interface_name,  device=device) 
-                interface.is_isolated=True
-                interface.save()
                 return Response({"success": True, "message": f"Interface {interface_name} isolated successfully.", "isolation_date": interface.current_isolation.isolation_date if interface.current_isolation else None})
         except Exception as e:
             print(f"Error isolating interface:{interface_name},  {str(e)}")

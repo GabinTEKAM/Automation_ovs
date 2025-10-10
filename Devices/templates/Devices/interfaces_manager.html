@@ -85,7 +85,21 @@
                             <th>Mode</th>
                             <th>VLAN_ID(Access)</th>
                             <th>VLAN_ID(Trunk)</th>
-                            <th>Status</th>
+                            <th>
+                                Status 
+                                <i class="fas fa-info-circle text-info ms-1" 
+                                   data-bs-toggle="tooltip" 
+                                   data-bs-placement="top" 
+                                   data-bs-html="true"
+                                   title="<div style='text-align: left;'>
+                                          <strong>Legenda Colori Status:</strong><br>
+                                          <span class='badge bg-success me-1'>Verde</span> Configurato e salvato<br>
+                                          <span class='badge bg-info me-1'>Blu</span> Modificato (non salvato)<br>
+                                          <span class='badge bg-warning me-1'>Giallo</span> Configurazione incompleta<br>
+                                          <span class='badge bg-secondary me-1'>Grigio</span> Non configurato<br>
+                                          <i class='fas fa-edit text-warning'></i> Icona modifica = Modificato
+                                          </div>"></i>
+                            </th>
                         </tr>
                     </thead>
                     <tbody id="interfaceTableBody"></tbody>

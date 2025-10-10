@@ -4,6 +4,7 @@ from django.views import View
 from django.http import JsonResponse
 from django.core.exceptions import ValidationError
 from .flows_utils import * 
+from .openflow_vlan_management import reset_interface_openflow, delete_interface_flows 
 from django.utils.decorators import method_decorator
 from django.contrib.auth.decorators import login_required
 from .device_registrations_utils import collect_interfaces
@@ -219,14 +220,68 @@ class DeviceConfigAPI(View):
                 node_id = f"openflow:{device.datapath_id}"
                 if not device.datapath_id: 
                     raise ValidationError(f"Node datapath_id not found for device {device.ip_address}")
-                # remove all flows related to vlans first
-                print(f"Removing all existing VLAN flows on device {node_id}")
-                create_classification_flow(node_id)
-                cleanup_table_flows(node_id)
+                
                 # Apply configuration via ODL flows
                 print(f"Configuring OpenFlow device {node_id}")
-                # Note: Reset interfaces (mode=None) are handled automatically by the flow removal
-                # process in the parallel configuration functions. No new flows are applied to them.
+                
+                # First, handle interface resets and modifications by deleting old flows
+                interfaces_to_reset = []
+                interfaces_to_modify = []
+                
+                # Categorize interfaces for targeted deletion
+                for interface in config['interfaces']:
+                    interface_name = interface['interface_name']
+                    new_mode = interface.get('mode')
+                    
+                    # Get current interface configuration from database
+                    try:
+                        current_intf = Interfacce.objects.get(
+                            device=device, 
+                            interface_name=interface_name
+                        )
+                        
+                        current_config = {
+                            'mode': current_intf.mode,
+                            'vlan_id': current_intf.vlan.vlan_number if current_intf.vlan else None,
+                            'allowed_vlans': [v.vlan_number for v in current_intf.allowed_vlans.all()]
+                        }
+                        
+                        if not new_mode or new_mode == '':
+                            # Interface being reset
+                            interfaces_to_reset.append({
+                                'name': interface_name,
+                                'current_config': current_config
+                            })
+                        else:
+                            # Interface being modified
+                            interfaces_to_modify.append({
+                                'name': interface_name,
+                                'current_config': current_config
+                            })
+                    except Interfacce.DoesNotExist:
+                        print(f"Interface {interface_name} not found in database")
+                
+                # Delete flows for interfaces being reset
+                for reset_intf in interfaces_to_reset:
+                    interface_name = reset_intf['name']
+                    current_config = reset_intf['current_config']
+                    print(f"🔄 Resetting interface {interface_name}")
+                    delete_interface_flows(node_id, interface_name, current_config)
+                
+                # Delete flows for interfaces being modified (they'll get new flows)
+                for modify_intf in interfaces_to_modify:
+                    interface_name = modify_intf['name']
+                    current_config = modify_intf['current_config']
+                    print(f"🔧 Preparing interface {interface_name} for modification")
+                    delete_interface_flows(node_id, interface_name, current_config)
+                
+                # Log reset interfaces for clarity
+                if reset_interfaces:
+                    reset_interface_names = [intf['interface_name'] for intf in reset_interfaces]
+                    print(f"Reset interfaces (flows deleted): {reset_interface_names}")
+                
+                # Ensure classification flow exists for new flows
+                create_classification_flow(node_id)
                 
                 # Get current VLAN-interface mapping for the device after database update
                 vlans = VLAN.objects.filter(device=device).exclude(vlan_description="security").prefetch_related(
@@ -284,7 +339,6 @@ class DeviceConfigAPI(View):
                 trunk_ports = []
                 for interface in trunk_interfaces:
                     interface_name = interface['interface_name']
-                    native_vlan = interface.get('vlan_native')  # May be None for trunk-only interfaces
                     allowed_vlans = interface['allowed_vlans']
                     
                     # For each allowed VLAN, create a trunk configuration

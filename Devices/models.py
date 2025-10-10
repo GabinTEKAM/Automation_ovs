@@ -289,21 +289,20 @@ class Interfacce(models.Model):
     )
 
     def clean(self):
-        if self.mode and not self.vlan:
-            raise ValidationError("VLAN must be selected when mode is specified")
-        if self.vlan and self.vlan.device_id != self.device_id:
-            raise ValidationError("The selected VLAN does not belong to the same Device")
-        # New validation for allowed_vlans based on mode
+        # For access mode, check that native VLAN is set and no allowed VLANs
         if self.mode == 'access':
+            if not self.vlan:
+                raise ValidationError("Native VLAN must be selected for access mode interfaces")
             if self.allowed_vlans.exists():
                 raise ValidationError("Allowed VLANs cannot be set for access mode interfaces")
+        # For trunk mode, check that at least one VLAN is allowed
         elif self.mode == 'trunk':
             if not self.allowed_vlans.exists():
                 raise ValidationError("At least one VLAN must be allowed for trunk mode interfaces")
-        # For trunk interfaces, ensure native VLAN is in allowed list
-        if self.mode == 'trunk' and self.vlan:
-            if not self.allowed_vlans.filter(pk=self.vlan.pk).exists():
-                raise ValidationError("Native VLAN must be included in the allowed VLANs list for trunk interfaces")
+        
+        # Check that VLAN belongs to same device (if VLAN is set)
+        if self.vlan and self.vlan.device_id != self.device_id:
+            raise ValidationError("The selected VLAN does not belong to the same Device")
     
     @property
     def current_isolation(self):

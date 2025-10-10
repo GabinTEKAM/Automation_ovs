@@ -22,6 +22,9 @@ document.addEventListener('DOMContentLoaded', function() {
     // Event listeners
     setupEventListeners();
 
+    // Initialize tooltips
+    initializeTooltips();
+
     // Initial load if device is preselected
     initializeDevice();
 
@@ -77,6 +80,14 @@ document.addEventListener('DOMContentLoaded', function() {
     function closeAllDropdowns() {
         document.querySelectorAll('.vlan-checkbox-dropdown').forEach(dropdown => {
             dropdown.style.display = 'none';
+        });
+    }
+
+    function initializeTooltips() {
+        // Initialize Bootstrap tooltips
+        const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+        tooltipTriggerList.map(function (tooltipTriggerEl) {
+            return new bootstrap.Tooltip(tooltipTriggerEl);
         });
     }
 
@@ -255,11 +266,18 @@ document.addEventListener('DOMContentLoaded', function() {
                             <option value="trunk" ${intf.mode === 'trunk' ? 'selected' : ''}>Trunk</option>
                         </select>
                     </td>
-                    <td>
-                        <select class="form-select native-vlan-select compact-select" id="nativeVlanSelect_${intf.id}" name="native_vlan_${intf.id}" ${isAccess ? '' : 'disabled'}>
+                    <td>${isAccess ? 
+                        `<select class="form-select native-vlan-select compact-select" id="nativeVlanSelect_${intf.id}" name="native_vlan_${intf.id}">
                             <option value="">--Seleziona una VLAN--</option>
-                            ${generateVlanOptions(isTrunk ? '' : currentVlan)}
-                        </select>
+                            ${generateVlanOptions(currentVlan)}
+                        </select>` : 
+                        `<div class="access-mode-display">
+                            <span class="text-muted">
+                                <i class="fas fa-ban me-1"></i>
+                                Non applicabile
+                            </span>
+                        </div>`
+                    }
                     </td>
                     <td>
                         ${isTrunk ? 
@@ -363,7 +381,9 @@ document.addEventListener('DOMContentLoaded', function() {
             select.addEventListener('change', function() {
                 const row = this.closest('tr');
                 const isTrunk = this.value === 'trunk';
+                const isAccess = this.value === 'access';
                 const allowedCell = row.querySelector('td:nth-child(4)');
+                const nativeCell = row.querySelector('td:nth-child(3)');
                 const nativeSelect = row.querySelector('.native-vlan-select');
                 const interfaceId = row.getAttribute('data-interface-id');
                 
@@ -386,18 +406,59 @@ document.addEventListener('DOMContentLoaded', function() {
                     }
                 }
                 
-                // Handle native VLAN select based on mode
-                if (isTrunk) {
-                    // Trunk mode: disable and clear native VLAN
-                    nativeSelect.disabled = true;
-                    nativeSelect.value = '';
-                } else if (!this.value || this.value === '') {
-                    // No mode selected: disable and clear native VLAN
-                    nativeSelect.disabled = true;
-                    nativeSelect.value = '';
+                // Update native VLAN cell (3rd column) based on mode
+                if (isAccess) {
+                    // Access mode: show VLAN select
+                    const interface = state.interfaces.find(intf => intf.id == interfaceId);
+                    const currentVlan = interface?.vlan ? String(interface.vlan) : '';
+                    
+                    nativeCell.innerHTML = `
+                        <select class="form-select native-vlan-select compact-select" id="nativeVlanSelect_${interfaceId}" name="native_vlan_${interfaceId}">
+                            <option value="">--Seleziona una VLAN--</option>
+                            ${generateVlanOptions(currentVlan)}
+                        </select>
+                    `;
+                    
+                    // Reattach event listeners for the new select
+                    const newSelect = nativeCell.querySelector('.native-vlan-select');
+                    if (newSelect) {
+                        newSelect.addEventListener('change', function() {
+                            const row = this.closest('tr');
+                            const interfaceId = row.getAttribute('data-interface-id');
+                            const interfaceIndex = state.interfaces.findIndex(intf => intf.id == interfaceId);
+                            if (interfaceIndex !== -1) {
+                                state.interfaces[interfaceIndex].vlan = this.value;
+                                state.interfaces[interfaceIndex].modified = true;
+                            }
+                            updateRowStatus(row);
+                        });
+                    }
                 } else {
-                    // Access mode: enable native VLAN
-                    nativeSelect.disabled = false;
+                    // Trunk or no mode: show "Non applicabile"
+                    nativeCell.innerHTML = `
+                        <div class="access-mode-display">
+                            <span class="text-muted">
+                                <i class="fas fa-ban me-1"></i>
+                                Non applicabile
+                            </span>
+                        </div>
+                    `;
+                }
+                
+                // Handle native VLAN select based on mode (for existing selects)
+                if (nativeSelect) {
+                    if (isTrunk) {
+                        // Trunk mode: disable and clear native VLAN
+                        nativeSelect.disabled = true;
+                        nativeSelect.value = '';
+                    } else if (!this.value || this.value === '') {
+                        // No mode selected: disable and clear native VLAN
+                        nativeSelect.disabled = true;
+                        nativeSelect.value = '';
+                    } else {
+                        // Access mode: enable native VLAN
+                        nativeSelect.disabled = false;
+                    }
                 }
                 
                 // Update row styling
@@ -406,7 +467,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (isTrunk) {
                     // Switch to dropdown for trunk mode
                     const interface = state.interfaces.find(intf => intf.id == interfaceId);
-                    const currentVlan = nativeSelect.value || (interface?.vlan ? String(interface.vlan) : '');
+                    const currentVlan = ''; // No native VLAN for trunk
                     const allowedVlans = interface?.allowed_vlans || [];
                     
                     allowedCell.innerHTML = `
@@ -434,8 +495,17 @@ document.addEventListener('DOMContentLoaded', function() {
                         </div>
                     `;
                     
-                    // Auto-configure allowed VLANs for trunk (select all VLANs)
-                    autoConfigureTrunkVlans(row);
+                    // Initialize allowed VLANs for trunk if none exist
+                    if (allowedVlans.length === 0) {
+                        // Only auto-configure if switching from a mode with no VLANs
+                        const prevInterface = state.interfaces.find(intf => intf.id == interfaceId);
+                        if (!prevInterface?.allowed_vlans || prevInterface.allowed_vlans.length === 0) {
+                            autoConfigureTrunkVlans(row);
+                        }
+                    } else {
+                        // Update the interface state with existing VLANs
+                        updateInterfaceState(row);
+                    }
                     
                     // Reattach event listeners for the new dropdown
                     attachDropdownListenersToRow(row);
@@ -451,8 +521,10 @@ document.addEventListener('DOMContentLoaded', function() {
                     `;
                 }
                 
-                // Force update the row status
-                updateRowStatus(row);
+                // Force update the row status after all changes
+                setTimeout(() => {
+                    updateRowStatus(row);
+                }, 10);
             });
         });
     }
@@ -794,15 +866,16 @@ document.addEventListener('DOMContentLoaded', function() {
                 const dropdown = row.querySelector('.dropdown');
                 if (dropdown) {
                     const checkboxes = dropdown.querySelectorAll('.vlan-checkbox:checked');
-                    allowedVlans = Array.from(checkboxes).map(cb => cb.value);
+                    allowedVlans = Array.from(checkboxes).map(cb => Number(cb.value));
                 }
             }
             
             // Update native VLAN from select, but clear it for trunk mode
-            let currentNativeVlan = nativeVlanSelect.value;
-            if (modeSelect.value === 'trunk') {
-                currentNativeVlan = ''; // No native VLAN for trunk mode
+            let currentNativeVlan = '';
+            if (modeSelect.value === 'access' && nativeVlanSelect) {
+                currentNativeVlan = nativeVlanSelect.value;
             }
+            // For trunk mode or no mode, native VLAN should be empty
             
             state.interfaces[interfaceIndex].mode = modeSelect.value;
             state.interfaces[interfaceIndex].vlan = currentNativeVlan;
@@ -828,16 +901,24 @@ document.addEventListener('DOMContentLoaded', function() {
         const interfaceId = row.getAttribute('data-interface-id');
         
         const mode = modeSelect.value;
-        const vlan = nativeVlanSelect.value;
         
+        // Get interface state from the interfaces array
         const interface = state.interfaces.find(intf => intf.id == interfaceId);
         const isModified = interface?.modified;
+        
+        // Get VLAN value based on mode
+        let vlan = '';
+        if (mode === 'access' && nativeVlanSelect) {
+            vlan = nativeVlanSelect.value;
+        } else if (mode === 'access' && interface?.vlan) {
+            vlan = interface.vlan;
+        }
         
         let statusHTML = '';
         
         if (!mode) {
             if (isModified) {
-                statusHTML = '<span class="badge bg-warning">Reset - Interfaccia verrà resettata</span>';
+                statusHTML = '<span class="badge bg-info">Reset - Interfaccia verrà resettata</span>';
             } else {
                 statusHTML = '<span class="badge bg-secondary">Non configurato</span>';
             }
@@ -849,13 +930,16 @@ document.addEventListener('DOMContentLoaded', function() {
                 statusHTML = '<span class="badge bg-warning">Access - Seleziona VLAN</span>';
             }
         } else if (mode === 'trunk') {
-            const badgeClass = isModified ? 'bg-info' : 'bg-primary';
-            
             // Get allowed VLANs count from state
             const allowedCount = interface?.allowed_vlans?.length || 0;
-            const allowedInfo = allowedCount > 0 ? ` - ${allowedCount} consentite` : ' - Nessuna VLAN consentita';
             
-            statusHTML = `<span class="badge ${badgeClass}">Trunk${allowedInfo}</span>`;
+            if (allowedCount > 0) {
+                const badgeClass = isModified ? 'bg-info' : 'bg-success';
+                const allowedInfo = ` - ${allowedCount} consentite`;
+                statusHTML = `<span class="badge ${badgeClass}">Trunk${allowedInfo}</span>`;
+            } else {
+                statusHTML = '<span class="badge bg-warning">Trunk - Seleziona VLAN consentite</span>';
+            }
         }
         
         // Add modification indicator
@@ -883,7 +967,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         const modal = await showModalDialog({
             title: 'Conferma Assegnazione Interfacce/VLAN',
-            message: `Sei sicuro di voler salvare le assegnazioni su questo apparato? ${validRows} interfacce valide verranno configurate.`,
+            message: `Sei sicuro di voler salvare le assegnazioni su questo apparato?`,
             buttons: [
                 { text: 'Cancella', class: 'btn-secondary', dismiss: true },
                 { text: 'Si, Salva', class: 'btn-primary' }
@@ -908,7 +992,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
             const result = await response.json();
             if (result.status === 'success') {
-                showToast(`Configurazione applicata con successo! ${validRows} interfacce configurate.`, 'success');
+                showToast(`Configurazione applicata con successo!`, 'success');
                 loadDeviceInterfaces();
             } else {
                 showToast(`Configurazione fallita: ${result.message}`, 'danger');
@@ -994,7 +1078,7 @@ document.addEventListener('DOMContentLoaded', function() {
     function getInterfaceStatus(interface) {
         if (!interface.mode) {
             if (interface.modified) {
-                return '<span class="badge bg-warning">Reset - Interfaccia verrà resettata</span>';
+                return '<span class="badge bg-info">Reset - Interfaccia verrà resettata</span>';
             }
             return '<span class="badge bg-secondary">Non configurato</span>';
         }
@@ -1010,14 +1094,18 @@ document.addEventListener('DOMContentLoaded', function() {
         
         if (interface.mode === 'trunk') {
             const allowedCount = interface.allowed_vlans ? interface.allowed_vlans.length : 0;
-            const allowedInfo = allowedCount > 0 ? ` - ${allowedCount} consentite` : ' - Nessuna VLAN consentita';
-            const badgeClass = interface.modified ? 'bg-info' : 'bg-primary';
             
-            let status = `<span class="badge ${badgeClass}">Trunk${allowedInfo}</span>`;
-            if (interface.modified) {
-                status += ' <i class="fas fa-edit text-warning ms-1" title="Modificato"></i>';
+            if (allowedCount > 0) {
+                const badgeClass = interface.modified ? 'bg-info' : 'bg-success';
+                const allowedInfo = ` - ${allowedCount} consentite`;
+                let status = `<span class="badge ${badgeClass}">Trunk${allowedInfo}</span>`;
+                if (interface.modified) {
+                    status += ' <i class="fas fa-edit text-warning ms-1" title="Modificato"></i>';
+                }
+                return status;
+            } else {
+                return '<span class="badge bg-warning">Trunk - Seleziona VLAN consentite</span>';
             }
-            return status;
         }
         
         return '<span class="badge bg-secondary">Non configurato</span>';

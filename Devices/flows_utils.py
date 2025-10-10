@@ -162,7 +162,7 @@ def access_interface_vlan(node_id: str, interface_name: str, vlan_id: int, allow
     from_port_cookie = 0x30000000 | (vlan_id << 8) | int(port_number.split(':')[-1])
     to_port_cookie = 0x30010000 | (vlan_id << 8) | int(port_number.split(':')[-1]) 
     # === FLOW 1: FROM access interface (tag untagged packets and forward) ===
-    flow1_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/1/flow/access_from_{interface_name}{vlan_id}"
+    flow1_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/1/flow/access_from_{interface_name}_vlan{vlan_id}"
     
     # Create output actions for all allowed interfaces (except the input interface)
     output_actions = []
@@ -184,7 +184,7 @@ def access_interface_vlan(node_id: str, interface_name: str, vlan_id: int, allow
     
     flow1_body = {
         "flow": {
-            "id": f"access_from_{interface_name}{vlan_id}",
+            "id": f"access_from_{interface_name}_vlan{vlan_id}",
             "table_id": 1,
             "priority": 2000,
             "idle-timeout": 0,
@@ -449,6 +449,97 @@ def remove_classification_flow(node_id: str, redirect_table: int = 1) -> bool:
     except requests.exceptions.RequestException as e:
         print(f"❌ Error removing classification flow: {e}")
         return False 
+
+def delete_interface_flows(node_id: str, interface_name: str, interface_data: dict) -> bool:
+    """
+    Delete VLAN-related flows for a specific interface based on its current configuration
+    NOTE: This function only handles VLAN flows (table 1). Isolation flows (table 0) are managed separately.
+    
+    Args:
+        node_id: OpenFlow node ID (e.g., "openflow:123")
+        interface_name: Name of the interface (e.g., "eth0")
+        interface_data: Dict containing interface configuration:
+            {
+                'mode': 'access'|'trunk'|None,
+                'vlan_id': int (for access mode),
+                'allowed_vlans': [int, int, ...] (for trunk mode)
+            }
+    
+    Returns:
+        bool: True if all VLAN flows were successfully deleted
+    """
+    success = True
+    deleted_count = 0
+    
+    mode = interface_data.get('mode')
+    
+    if mode == 'access':
+        vlan_id = interface_data.get('vlan_id')
+        if vlan_id:
+            # Delete access flows (2 flows)
+            flow_ids = [
+                f"access_from_{interface_name}_vlan{vlan_id}",
+                f"access_to_{interface_name}_vlan{vlan_id}"
+            ]
+            
+            for flow_id in flow_ids:
+                if delete_flow_robust(node_id, 1, flow_id):
+                    deleted_count += 1
+                    print(f"🗑️ Deleted access flow: {flow_id}")
+                else:
+                    print(f"❌ Failed to delete access flow: {flow_id}")
+                    success = False
+    
+    elif mode == 'trunk':
+        allowed_vlans = interface_data.get('allowed_vlans', [])
+        for vlan_id in allowed_vlans:
+            # Delete trunk flow for each VLAN
+            flow_id = f"trunk_interface_{interface_name}_vlan{vlan_id}"
+            if delete_flow_robust(node_id, 1, flow_id):
+                deleted_count += 1
+                print(f"🗑️ Deleted trunk flow: {flow_id}")
+            else:
+                print(f"❌ Failed to delete trunk flow: {flow_id}")
+                success = False
+    
+    print(f" Interface {interface_name}: deleted {deleted_count} VLAN flows, success: {success}")
+    return success
+
+
+def reset_interface_flows(node_id: str, interface_name: str, current_interface_data: dict) -> bool:
+    """
+    Reset an interface by deleting all its current flows (VLAN + isolation)
+    This is used when setting mode=None and vlan=None
+    
+    Args:
+        node_id: OpenFlow node ID
+        interface_name: Name of the interface to reset
+        current_interface_data: Current interface configuration before reset
+    
+    Returns:
+        bool: True if reset was successful
+    """
+    print(f"🔄 Resetting interface {interface_name} on {node_id}")
+    
+    # Delete VLAN flows
+    vlan_success = delete_interface_flows(node_id, interface_name, current_interface_data)
+    
+    # Delete isolation flows (if any exist)
+    isolation_success = True
+    isolation_flow_id = f"isolate-interface-{interface_name}"
+    if delete_flow_robust(node_id, 0, isolation_flow_id):
+        print(f"🗑️ Deleted isolation flow: {isolation_flow_id}")
+    # Note: It's normal if isolation flow doesn't exist - interface wasn't isolated
+    
+    success = vlan_success and isolation_success
+    
+    if success:
+        print(f"✅ Successfully reset interface {interface_name}")
+    else:
+        print(f"❌ Partial failure resetting interface {interface_name}")
+    
+    return success
+
 
 def cleanup_table_flows(node_id: str, table_id: int=1) -> bool:
     """

@@ -9,7 +9,8 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, redirect
 from Devices.Devices_connect import NetworkDevice
 from .forms import VlanForm
-from .models import VLAN, Apparato
+from .models import VLAN, Apparato, Interfacce
+from .openflow_vlan_management import modify_vlan_openflow, delete_vlan_openflow
 
 
 @method_decorator(login_required, name='dispatch')
@@ -269,6 +270,40 @@ class VlanUpdateView(UpdateView):
             except Exception as e:
                 warning_message = f"VLAN saved, but SSH failed: {str(e)}"
         
+        elif device.protocol == 'OpenFlow':
+            try:
+                # Get interfaces using old VLAN before database changes
+                
+                # Get all interfaces affected by this VLAN using the VLAN object ID
+                access_interfaces = list(Interfacce.objects.filter(
+                    device=device, 
+                    vlan_id=old_vlan.id,  # Use ID, not vlan_number
+                    mode='access',
+                ))
+                
+                trunk_interfaces = list(Interfacce.objects.filter(
+                    device=device,
+                    allowed_vlans=old_vlan.id,  # Use ID, not vlan_number
+                    mode='trunk',
+                    is_isolated=False
+                ))
+                
+                # Handle OpenFlow VLAN modification
+                success = modify_vlan_openflow(
+                    device, 
+                    old_vlan.vlan_number,  # Original number
+                    self.object.vlan_number,  # New number
+                    access_interfaces,  # Pass interfaces
+                    trunk_interfaces    # Pass interfaces
+                )
+                if not success:
+                    warning_message = "VLAN updated in database, but OpenFlow configuration failed"
+                else:
+                    print(f"Successfully modified OpenFlow VLAN {old_vlan.vlan_number} -> {self.object.vlan_number}")
+                    
+            except Exception as e:
+                warning_message = f"VLAN updated in database, but OpenFlow configuration failed: {str(e)}"
+        
         if self.request.headers.get('X-Requested-With') == 'XMLHttpRequest':
             response_data = {
                 'success': True,
@@ -299,7 +334,7 @@ class VlanUpdateView(UpdateView):
         from .models import Interfacce
         
         # Find interfaces that have this VLAN as their native VLAN (access or trunk native)
-        affected_interfaces = Interfacce.objects.filter(vlan=updated_vlan)
+        affected_interfaces = Interfacce.objects.filter(vlan=updated_vlan, is_isolated=False)
         
         # Find interfaces that have this VLAN in their allowed_vlans (trunk interfaces)
         trunk_interfaces_with_allowed = Interfacce.objects.filter(
@@ -380,6 +415,21 @@ class VLANDeleteView(DeleteView):
                 print(f"SSH VLAN deletion failed: {str(e)}")
                 messages.error(request, f"Failed to delete VLAN from device: {str(e)}")
                 return redirect(reverse('vlan-list') + f'?device={device.id}')
+        
+        elif device.protocol == "OpenFlow":
+            try:
+                # Handle OpenFlow VLAN deletion
+                success = delete_vlan_openflow(device, vlan_numero)
+                if not success:
+                    messages.error(request, f"Failed to delete VLAN {vlan_numero} from OpenFlow device")
+                    return redirect(reverse('vlan-list') + f'?device={device.id}')
+                else:
+                    print(f"VLAN {vlan_numero} removed via OpenFlow.")
+                    
+            except Exception as e:
+                print(f"OpenFlow VLAN deletion failed: {str(e)}")
+                messages.error(request, f"Failed to delete VLAN from OpenFlow device: {str(e)}")
+                return redirect(reverse('vlan-list') + f'?device={device.id}')
 
         # Delete object and return appropriate response
         response = super().delete(request, *args, **kwargs)
@@ -422,9 +472,11 @@ class VLANDeleteView(DeleteView):
                 })
                 # Update database: set native VLAN to VLAN 1
               
-                interface.vlan = None  # Clear current VLAN
-                interface.mode = None  # Clear mode to avoid "VLAN must be selected when mode is specified"
-                interface.save()
+                # Use update() to bypass model validation when setting both to None
+                Interfacce.objects.filter(id=interface.id).update(
+                    vlan=None,
+                    mode=None
+                )
                 print(f"Moved interface {interface.interface_name} to VLAN 1 (access)")
                     
             elif interface.mode == 'trunk':
@@ -444,9 +496,11 @@ class VLANDeleteView(DeleteView):
                     })
                 else:
                     # No remaining VLANs, convert to access mode with VLAN 1
-                    interface.vlan = None  # Clear current VLAN
-                    interface.mode = None
-                    interface.save()
+                    # Use update() to bypass model validation when setting both to None
+                    Interfacce.objects.filter(id=interface.id).update(
+                        vlan=None,
+                        mode=None
+                    )
 
                     access_mappings.append({
                         'interface_name': interface.interface_name,
@@ -469,10 +523,12 @@ class VLANDeleteView(DeleteView):
                         'allowed_vlans': remaining_allowed
                     })
                 else:
-                    # No remaining VLANs, convert to access mode
-                    interface.vlan = None  # Clear current VLAN
-                    interface.mode = None  # Clear mode to avoid "VLAN must be selected when mode is specified"
-                    interface.save()
+                    # No remaining VLANs, convert to access mode with VLAN 1
+                    # Use update() to bypass model validation when setting both to None
+                    Interfacce.objects.filter(id=interface.id).update(
+                        vlan=None,
+                        mode=None
+                    )
 
                     access_mappings.append({
                         'interface_name': interface.interface_name,

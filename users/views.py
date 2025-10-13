@@ -44,10 +44,14 @@ def register(request):
     if request.method == 'POST':
         form = CustomUserCreationForm(request.POST)
         if form.is_valid():
-            form.save()
+            user = form.save()
             username = form.cleaned_data.get('username')
-            messages.success(request, f'Account created for {username}!')
+            is_staff = form.cleaned_data.get('is_staff')
+            admin_status = "con privilegi di amministratore" if is_staff else "come utente standard"
+            messages.success(request, f'Account creato con successo per {username} {admin_status}!')
             return redirect('list_users')
+        else:
+            messages.error(request, 'Si sono verificati degli errori nella registrazione. Controllare i campi evidenziati.')
     else:
         form = CustomUserCreationForm()
     return render(request, 'users/register.html', {'form': form}) 
@@ -80,7 +84,7 @@ class CustomPasswordChangeDoneView(PasswordChangeDoneView):
     template_name = 'users/password_change_done.html' 
 
 def  list_users(request):
-    users = User.objects.all().filter(is_superuser=False).values('id', 'username', 'email', 'is_staff',"last_name" , 'date_joined', 'first_name')
+    users = User.objects.filter(is_superuser=False).exclude(id=request.user.id).values('id', 'username', 'email', 'is_staff', "last_name", 'date_joined', 'first_name')
     return render(request, 'users/list_users.html', {'users': users})
 
 # Delete user view
@@ -126,6 +130,7 @@ def update_user(request, user_id):
         email = request.POST.get('email', '').strip()
         first_name = request.POST.get('first_name', '').strip()
         last_name = request.POST.get('last_name', '').strip()
+        is_staff = request.POST.get('is_staff') == 'True'
 
         updated = False
 
@@ -139,6 +144,10 @@ def update_user(request, user_id):
 
         if last_name and last_name != user.last_name:
             user.last_name = last_name
+            updated = True
+
+        if is_staff != user.is_staff:
+            user.is_staff = is_staff
             updated = True
 
         # If first_name or last_name changed, update username

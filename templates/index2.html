@@ -642,7 +642,7 @@
                                 <li><a class="dropdown-item" href="{% url 'isolation-history' %}"><i class="fas fa-history me-2"></i>Storico Isolamenti</a></li>
                             </ul>
                         </li>
-                        
+                        {% if user.is_staff %}
                         <li class="nav-item dropdown">
                             <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                                 <i class="fas fa-users me-2"></i> Gestione Utenti
@@ -652,6 +652,7 @@
                                 <li><a class="dropdown-item" href="{% url 'list_users' %}"><i class="fas fa-users-cog me-2"></i>Lista Utenti</a></li>
                             </ul>
                         </li>
+                        {% endif %}
                     </ul>
                     
                     <ul class="navbar-nav">

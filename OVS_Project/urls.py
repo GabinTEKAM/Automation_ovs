@@ -16,7 +16,8 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path, include
-from .views import index 
+from django.conf.urls.static import static
+from OVS_Project import settings
 from django.views.generic.base import RedirectView
 from django.urls import reverse_lazy
 
@@ -26,4 +27,4 @@ urlpatterns = [
     path('', RedirectView.as_view(url=reverse_lazy('device-list')), name="index"),
     path('api/', include("Devices.urls")),
     path('users/', include("users.urls")),
-]
+]+ static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

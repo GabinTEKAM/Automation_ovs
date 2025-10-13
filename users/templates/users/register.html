@@ -4,6 +4,7 @@
 {% block title %}
 <title>Registrazione Utente - Network Management System</title>
 {% endblock title %} 
+
 {% block extra_head %}
     <style>
         /* Form Styling */
@@ -75,15 +76,39 @@
             font-size: 1.1rem;
             border-radius: 10px;
         }
+        
+        /* Radio button styling */
+        .form-check-container {
+            display: flex;
+            gap: 1rem;
+            margin-top: 0.5rem;
+        }
+        
+        .form-check-inline {
+            margin-right: 0;
+        }
+        
+        .form-check-input[type="radio"] {
+            margin-top: 0.25rem;
+            margin-right: 0.5rem;
+        }
+        
+        .form-check-label {
+            color: var(--primary-color);
+            font-weight: 500;
+        }
+        
+
     </style>
 {% endblock extra_head %}
+
 {% block content %}
     <div class="card shadow-sm">
         <div class="card-header">
             <h4 class="mb-0 text-white text-center"><i class="fas fa-user-plus me-2"></i>Registrazione Utente</h4>
         </div>
         <div class="card-body">
-            <form method="POST">
+            <form method="POST" id="registerForm">
                 {% csrf_token %}
                 <fieldset class="form-group">
                     <div class="row">
@@ -110,10 +135,29 @@
                     
                     <div class="mb-3">
                         <label for="id_email" class="form-label">Email</label>
-                        {{ form.email }}
-                        {% if form.email.errors %}
+                            {{ form.email }}
+                            {% if form.email.errors %}
+                            <div class="invalid-feedback d-block">
+                                {{ form.email.errors }}
+                            </div>
+                            {% endif %}
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Admin</label>
+                        <div class="form-check-container">
+                            {% for choice in form.is_staff %}
+                                <div class="form-check form-check-inline">
+                                    {{ choice.tag }}
+                                    <label class="form-check-label" for="{{ choice.id_for_label }}">
+                                        {{ choice.choice_label }}
+                                    </label>
+                                </div>
+                            {% endfor %}
+                        </div>
+                        {% if form.is_staff.errors %}
                         <div class="invalid-feedback d-block">
-                            {{ form.email.errors }}
+                            {{ form.is_staff.errors }}
                         </div>
                         {% endif %}
                     </div>
@@ -150,26 +194,112 @@
         </div>
     </div>
 
+    <!-- Notifications Toast -->
+    <div class="position-fixed bottom-0 end-0 p-3" style="z-index: 10001">
+        <div id="statusToast" class="toast" role="alert">
+            <div class="toast-header">
+                <strong class="me-auto">Notification</strong>
+                <button type="button" class="btn-close" data-bs-dismiss="toast"></button>
+            </div>
+            <div class="toast-body"></div>
+        </div>
+    </div>
+
 {% endblock content %}
 
 {% block extra_js %}
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    const registerForm = document.querySelector('form');
-    const submitBtn = document.getElementById('registerBtn');
-    
-    registerForm.addEventListener('submit', function(e) {
-        // Prevent double-clicking by disabling button and showing loading
-        submitBtn.disabled = true;
-        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Registrazione in corso...';
+    // Toast helper function
+    function showToast(message, type = 'info') {
+        const toastEl = document.getElementById('statusToast');
+        const toastBody = toastEl.querySelector('.toast-body');
+        const toastInstance = new bootstrap.Toast(toastEl);
         
-        if (window.showGlobalLoading) {
-            window.showGlobalLoading("Registrazione utente...", "Attendere mentre l'utente viene registrato...");
+        // Set background based on type but keep text white
+        toastEl.className = 'toast';
+        if (type === 'success') {
+            toastEl.style.background = 'linear-gradient(135deg, #28a745, #20c997)';
+        } else if (type === 'danger') {
+            toastEl.style.background = 'linear-gradient(135deg, #dc3545, #e83e8c)';
+        } else if (type === 'warning') {
+            toastEl.style.background = 'linear-gradient(135deg, #ffc107, #fd7e14)';
+        } else {
+            toastEl.style.background = 'var(--primary-gradient)';
         }
         
-        // Allow form to submit normally
-        // If there are validation errors, the page will reload and button will be re-enabled
-    });
+        toastBody.textContent = message;
+        toastBody.style.color = 'white';
+        toastInstance.show();
+    }
+
+// Form submission handling: (continuing inside the existing DOMContentLoaded handler)
+    const registerForm = document.querySelector('#registerForm');
+    const submitBtn = document.getElementById('registerBtn');
+    let isSubmitting = false;
+
+    if (registerForm) {
+        registerForm.addEventListener('submit', function(e) {
+            // Prevent immediate navigation so overlay can render
+            if (isSubmitting) {
+                // already in progress
+                e.preventDefault();
+                return;
+            }
+            e.preventDefault();
+            isSubmitting = true;
+
+            // Disable button and show loading
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Registrazione in corso...';
+            }
+
+            if (window.showGlobalLoading) {
+                window.showGlobalLoading("Registrazione utente...", "Attendere mentre l'utente viene registrato...");
+            }
+
+            // Allow the browser a short moment to paint the overlay, then submit the form
+            setTimeout(function() {
+                // Submit the form for real
+                registerForm.submit();
+            }, 5);
+        });
+    }
+
+    // Check if page loaded with validation errors (after form submission)
+    const errorElements = document.querySelectorAll('.invalid-feedback.d-block');
+    if (errorElements.length > 0) {
+        // There are validation errors, show error toast
+        showToast('Si sono verificati degli errori nella registrazione. Controllare i campi evidenziati.', 'danger');
+
+        // Re-enable button
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = '<i class="fas fa-save me-2"></i>Salva';
+        }
+    }
+
+    // Show success message if redirected from successful registration
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('success')) {
+        showToast('Utente registrato con successo!', 'success');
+    }
+    
+    // Check for Django messages and show them as toasts
+    {% if messages %}
+        {% for message in messages %}
+            {% if message.tags == 'success' %}
+                showToast('{{ message|escapejs }}', 'success');
+            {% elif message.tags == 'error' %}
+                showToast('{{ message|escapejs }}', 'danger');
+            {% elif message.tags == 'warning' %}
+                showToast('{{ message|escapejs }}', 'warning');
+            {% else %}
+                showToast('{{ message|escapejs }}', 'info');
+            {% endif %}
+        {% endfor %}
+    {% endif %}
 });
 </script>
 {% endblock extra_js %}

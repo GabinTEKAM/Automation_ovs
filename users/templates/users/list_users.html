@@ -3,8 +3,42 @@
 {% block title %}
 <title>Lista Utenti - Network Management System</title>
 {% endblock title %}
-{% block content %}
+
+{% block extra_head %}
+<style>
+    /* Radio button styling for modal */
+    .form-check-container {
+        display: flex;
+        gap: 1rem;
+        margin-top: 0.5rem;
+    }
     
+    .form-check-inline {
+        margin-right: 0;
+    }
+    
+    .form-check-input[type="radio"] {
+        margin-top: 0.25rem;
+        margin-right: 0.5rem;
+    }
+    
+    .form-check-label {
+        color: var(--primary-color);
+        font-weight: 500;
+    }
+</style>
+{% endblock extra_head %}
+
+{% block content %}
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+
     <div class="card shadow-sm">
         <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
             <div>
@@ -26,6 +60,7 @@
                             <th>Nome</th>
                             <th>Cognome</th>
                             <th>Email</th>
+                            <th>Admin</th>
                             <th>Data Registrazione</th>
                             <th class="text-center">Azioni</th>
                         </tr>
@@ -37,6 +72,13 @@
                             <td>{{ user.first_name }}</td>
                             <td>{{ user.last_name }}</td>
                             <td>{{ user.email }}</td>
+                            <td>
+                                {% if user.is_staff %}
+                                    <span class="badge bg-success">Si</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">No</span>
+                                {% endif %}
+                            </td>
                             <td>{{ user.date_joined|date:"M d, Y" }}</td>
                             <td class="text-center">
                                 <div class="btn-group" role="group">
@@ -48,6 +90,7 @@
                                         data-first-name="{{ user.first_name }}"
                                         data-last-name="{{ user.last_name }}"
                                         data-email="{{ user.email }}"
+                                        data-is-staff="{{ user.is_staff|yesno:'True,False' }}"
                                         onclick="openEditModal(this)">
                                          <i class="fas fa-edit me-1"></i> Modifica
                                     </a>
@@ -117,6 +160,19 @@
                             <label for="edit_email" class="form-label">Email</label>
                             <input type="email" class="form-control" id="edit_email" name="email" value="">
                         </div>
+                        <div class="mb-3">
+                            <label class="form-label">Admin</label>
+                            <div class="form-check-container">
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="radio" name="is_staff" id="edit_is_staff_true" value="True">
+                                    <label class="form-check-label" for="edit_is_staff_true">Si</label>
+                                </div>
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="radio" name="is_staff" id="edit_is_staff_false" value="False">
+                                    <label class="form-check-label" for="edit_is_staff_false">No</label>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annulla</button>
@@ -156,11 +212,19 @@
         var firstName = element.getAttribute('data-first-name');
         var lastName = element.getAttribute('data-last-name');
         var email = element.getAttribute('data-email');
+        var isStaff = element.getAttribute('data-is-staff');
 
         // Set values in modal fields
         document.getElementById('edit_first_name').value = firstName || '';
         document.getElementById('edit_last_name').value = lastName || '';
         document.getElementById('edit_email').value = email || '';
+
+        // Set radio button for is_staff
+        if (isStaff === 'True') {
+            document.getElementById('edit_is_staff_true').checked = true;
+        } else {
+            document.getElementById('edit_is_staff_false').checked = true;
+        }
 
         // Set form action using Django URL pattern
         document.getElementById('editProfileForm').action = "{% url 'edit_user' 0 %}".replace('0', userId);

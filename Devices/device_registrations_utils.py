@@ -155,16 +155,30 @@ def collect_interfaces(request, device):
             }
         
         SSH_device = NetworkDevice(device_params)
-        interfaces =SSH_device.interface_discovery()
-        # Clear existing interfaces first?
-        Interfacce.objects.filter(device=device).delete()
+        interfaces = SSH_device.interface_discovery()
         
-        Interfacce.objects.bulk_create([
-            Interfacce(device=device, interface_name=name, vlan=None)
-            for name in interfaces
-        ])
+        if not interfaces:
+            return False, "No interfaces discovered"
         
-        return True, len(interfaces)
+        # Clear existing interfaces first to prevent duplicates
+        deleted_count = Interfacce.objects.filter(device=device).delete()[0]
+        print(f"Cleared {deleted_count} existing interfaces for device {device.device_name}")
+        
+        # Create new interfaces (use get_or_create to prevent duplicates)
+        created_interfaces = []
+        for name in interfaces:
+            interface, created = Interfacce.objects.get_or_create(
+                device=device, 
+                interface_name=name,
+                defaults={'vlan': None}
+            )
+            if created:
+                created_interfaces.append(interface)
+            else:
+                print(f"Interface {name} already exists, skipping...")
+        
+        print(f"Created {len(created_interfaces)} new interfaces for device {device.device_name}")
+        return True, len(created_interfaces)
     except Exception as e:
         print(f"Interface collection failed for {device}: {str(e)}")
         return False, str(e)

@@ -174,7 +174,7 @@ class VlanListView(View):
             - If no device is selected, lists all devices.
             - Passes the selected device, VLANs, and all devices (ordered by name) to the template context.
     """
-    template_name = 'devices/vlan_list.html'
+    template_name = 'Devices/vlan_list.html'
     
     def get(self, request, *args, **kwargs):
         """Handle GET requests - show the VLAN list"""

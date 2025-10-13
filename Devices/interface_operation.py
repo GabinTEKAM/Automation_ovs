@@ -89,7 +89,7 @@ class DeviceConfigAPI(View):
             interfaces = Interfacce.objects.filter(
                 device=device, 
                 is_isolated=False
-            ).prefetch_related(allowed_vlans_prefetch)
+            ).prefetch_related(allowed_vlans_prefetch).order_by('interface_name')
 
             # Now build the data manually to include allowed_vlans
             interfaces_data = []
@@ -112,7 +112,6 @@ class DeviceConfigAPI(View):
                 'isolation_date': intf.current_isolation.isolation_date if intf.current_isolation else None
             } for intf in interfaces_isolated]
             print(f"Isolated interfaces: {list(interfaces_isolated)}")
-            print(f"Isolated interfaces data: {[{'id': intf.id, 'interface_name': intf.interface_name, 'current_isolation': {'isolation_date': intf.current_isolation.isolation_date, 'reinitialization_date': intf.current_isolation.reinitialization_date} if intf.current_isolation else None} for intf in interfaces_isolated]}")
             # Get available VLANs for dropdown
             vlans = VLAN.objects.filter(device=device).exclude(vlan_description="security").values('id', 'vlan_number')
             print('interfaces_data', interfaces_data)
@@ -618,25 +617,11 @@ class InterfaceDiscoveryView(View):
             
             else:
                 # Handle SSH devices
-                Interfaces = collect_interfaces(request, device)
-                if not Interfaces[0]:
-                    return JsonResponse({'status': 'error', 'message': collect_interfaces[1]}, status=400)
+                interfaces_result = collect_interfaces(request, device)
+                if not interfaces_result[0]:
+                    return JsonResponse({'status': 'error', 'message': interfaces_result[1]}, status=400)
                 
-                netdev = NetworkDevice({
-                'device_type': device.device_type,
-                'host': device.ip_address,
-                'username': device.ssh_username,
-                'password': device.decrypted_ssh_password,
-                'secret': device.decrypted_enable_password,
-            })
-            interfaces = netdev.interface_discovery()
-            print(f"Discovered interfaces: {interfaces}")
-            
-            # Save interfaces to the database
-            Interfacce.objects.bulk_create([
-                Interfacce(device=device, interface_name=name, vlan=None)
-                for name in interfaces
-            ])
+                print(f"Successfully discovered {interfaces_result[1]} interfaces for device {device.device_name}")
             vlan = VLAN.objects.get(vlan_description = "security",device=device )
             # Prepare device parameters
             device_params = {

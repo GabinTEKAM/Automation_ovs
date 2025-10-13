@@ -61,15 +61,21 @@ class Apparato(models.Model):
     def __init__(self, *args, **kwargs):
         self._plaintext_ssh_password = kwargs.pop('plaintext_ssh_password', None)
         self._plaintext_enable_password = kwargs.pop('plaintext_enable_password', None)
+        print((self._plaintext_ssh_password, self._plaintext_enable_password))
         super().__init__(*args, **kwargs)
     
     def _encrypt(self, value):
+        print(f"Encrypting value: {value}")
         return fernet.encrypt(value.encode()) if value else None
 
     def _decrypt(self, value):
         try:
+            if isinstance(value, memoryview):
+                value = bytes(value)    
+            print(f"Decrypting value: {value}")
             return fernet.decrypt(value).decode() if value else None 
         except InvalidToken:
+            print("Decryption failed: Invalid token")
             return None 
     
     def __str__(self):
@@ -77,18 +83,22 @@ class Apparato(models.Model):
 
     @property
     def decrypted_ssh_password(self):
+        print(f"Decrypting SSH password for {self.device_name}")
         return self._decrypt(self.ssh_password) if self.ssh_password else None
 
     @decrypted_ssh_password.setter
     def decrypted_ssh_password(self, value):
+        print(f"Setting decrypted SSH password for {self.device_name}")
         self.ssh_password = self._encrypt(value)
 
     @property
     def decrypted_enable_password(self):
+        print(f"Decrypting Enable password for {self.device_name}")
         return self._decrypt(self.enable_password) if self.enable_password else None
 
     @decrypted_enable_password.setter
     def decrypted_enable_password(self, value):
+        print(f"Setting decrypted Enable password for {self.device_name}")
         self.enable_password = self._encrypt(value)
 
     def clean(self):
@@ -287,6 +297,11 @@ class Interfacce(models.Model):
         blank=True,
         related_name='allowed_interfaces'
     )
+
+    class Meta:
+        unique_together = ['device', 'interface_name']
+        verbose_name = "Interface"
+        verbose_name_plural = "Interfaces"
 
     def clean(self):
         # For access mode, check that native VLAN is set and no allowed VLANs

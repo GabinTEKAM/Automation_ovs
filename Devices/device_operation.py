@@ -346,7 +346,8 @@ class DeviceStatusBatchView(View):
     def get(self, request,device_id = None, **kwargs):
         device_id = device_id or request.GET.get('device_id')
         if device_id:
-            device = Apparato.objects.filter(id=device_id).first()
+            # Use the 'active' manager so we only return non-deleted (active) devices
+            device = Apparato.active.filter(id=device_id).first()
             devices = [device] if device else [] 
         else: 
             devices = Apparato.active.all()
@@ -422,7 +423,7 @@ class DeviceListInventoryView(DeviceListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
 
-        apparati = Apparato.with_configuration_state().order_by("device_name")
+        apparati = Apparato.with_configuration_state().filter(is_deleted=False).order_by("device_name")
 
         formset_data = []
         for device in apparati:

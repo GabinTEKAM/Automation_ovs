@@ -42,7 +42,8 @@ class InterfaceManagerView(TemplateView):
         if 'device_id' in self.kwargs or  "device" in self.request.GET:
             device_id = self.kwargs.get('device_id') or self.request.GET.get('device')
             print(f"Selected device ID: {device_id}")
-            selected_device = Apparato.objects.filter(id=device_id).first()
+            # Use the active manager to ensure only non-deleted devices are selectable
+            selected_device = Apparato.active.filter(id=device_id).first()
             context["devices"] = Apparato.active.all().order_by('device_name')
             context['selected_device'] = selected_device
             print(f'context', context)
@@ -661,15 +662,17 @@ class IsolationHistoryView(TemplateView):
         context = super().get_context_data(**kwargs)
         
         # Get isolation history records that have been reinitialized (completed cycles)
+        # and belong to active (non-deleted) devices only
         history_records = Isolation_History.objects.filter(
-            reinitialization_date__isnull=False
+            reinitialization_date__isnull=False,
+            interface__device__is_deleted=False
         ).select_related('interface__device').order_by(
             'interface__device__device_name', 
             '-isolation_date'
         )
-        
-        # Get count of currently isolated interfaces
-        currently_isolated_count = Interfacce.objects.filter(is_isolated=True).count()
+
+        # Get count of currently isolated interfaces for active devices only
+        currently_isolated_count = Interfacce.objects.filter(is_isolated=True, device__is_deleted=False).count()
         
         # Group by device for better presentation
         devices_history = {}

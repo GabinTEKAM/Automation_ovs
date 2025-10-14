@@ -81,6 +81,7 @@
                             </td>
                             <td>{{ user.date_joined|date:"M d, Y" }}</td>
                             <td class="text-center">
+                            {% if user.id != request.user.id %}
                                 <div class="btn-group" role="group">
                                     <!-- Edit User Modal -->
                                     <a href="#" class="btn btn-primary me-2"
@@ -99,7 +100,8 @@
                                     <button type="button" class="btn btn-danger btn-sm delete-btn" onclick="showDeleteModal({{ user.id }}, '{{ user.username }}')">
                                         <i class="fas fa-trash"></i> Elimina
                                     </button>
-                                </div>
+                                </div> 
+                            {% endif %}
                             </td>
                         </tr>
                         {% empty %}

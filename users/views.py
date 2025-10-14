@@ -40,11 +40,14 @@ def register(request):
 
     Returns:
         HttpResponse: Renders the registration template with the form or redirects to the user list page upon successful registration.
-    """
+    """ 
+    if request.user.is_authenticated and not request.user.is_staff:
+        messages.error(request, "Non hai il permesso di accedere alla pagina di registrazione.")
+        return redirect('profile')
     if request.method == 'POST':
         form = CustomUserCreationForm(request.POST)
         if form.is_valid():
-            user = form.save()
+            form.save()
             username = form.cleaned_data.get('username')
             is_staff = form.cleaned_data.get('is_staff')
             admin_status = "con privilegi di amministratore" if is_staff else "come utente standard"
@@ -84,7 +87,7 @@ class CustomPasswordChangeDoneView(PasswordChangeDoneView):
     template_name = 'users/password_change_done.html' 
 
 def  list_users(request):
-    users = User.objects.filter(is_superuser=False).exclude(id=request.user.id).values('id', 'username', 'email', 'is_staff', "last_name", 'date_joined', 'first_name')
+    users = User.objects.filter(is_superuser=False).values('id', 'username', 'email', 'is_staff', "last_name", 'date_joined', 'first_name')
     return render(request, 'users/list_users.html', {'users': users})
 
 # Delete user view
@@ -93,7 +96,9 @@ def  list_users(request):
 @login_required
 @require_POST
 def delete_user(request, user_id):
-    # if request.user.is_superuser or request.user.is_staff:
+    if not request.user.is_staff:
+        messages.error(request, "Non hai i permessi per eliminare utenti.")
+        return redirect('profile')
     try:
         user = User.objects.get(pk=user_id)
         if user != request.user:
@@ -125,7 +130,11 @@ def update_user(request, user_id):
     Returns:
         HttpResponse: Redirects to 'list_users' on POST, or renders the update form on GET.
     """
+    if not request.user.is_staff:
+        messages.error(request, "Non hai i permessi per modificare utenti.")
+        return redirect('profile')
     if request.method == 'POST':
+        
         user = get_object_or_404(User, id=user_id)
         email = request.POST.get('email', '').strip()
         first_name = request.POST.get('first_name', '').strip()

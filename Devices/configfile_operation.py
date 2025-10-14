@@ -56,7 +56,7 @@ class ConfigFileUploadView(View):
         context = {
             'form': form,
             'selected_device': selected_device,
-            'devices': Apparato.objects.all().order_by('device_name'),
+            'devices': Apparato.active.all().order_by('device_name'),
             'show_device_select': 'device_id' not in kwargs
         }
         return render(request, self.template_name, context)
@@ -113,7 +113,7 @@ class ConfigFileUploadView(View):
                     config_data = config_file.read().decode('utf-8')
                     config_data = json.loads(config_data)
                     # Ensure the device has a datapath_id
-                    device = Apparato.objects.get(id=selected_device.id)
+                    device = Apparato.active.get(id=selected_device.id)
                     node_id = f"openflow:{device.datapath_id}"
                     flows = config_data.get('flows', [])
                     if not flows:
@@ -181,7 +181,7 @@ class ConfigFileUploadView(View):
         context = {
             'form': form,
             'selected_device': selected_device,
-            'devices': Apparato.objects.all().order_by('device_name'),
+            'devices': Apparato.active.all().order_by('device_name'),
             'show_device_select': 'device_id' not in self.kwargs
         }
         return render(request, self.template_name, context)

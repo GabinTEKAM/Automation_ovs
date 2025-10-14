@@ -45,7 +45,7 @@ class VlanCreateView(View):
         
         device_id = self.kwargs.get('device_id') or self.request.GET.get('device')
         if device_id:
-            return Apparato.objects.filter(id=device_id).first()
+            return Apparato.active.filter(id=device_id).first()
         return None
     
     def get_formset(self, data=None):
@@ -71,7 +71,7 @@ class VlanCreateView(View):
         context = {
             'formset': formset,
             'selected_device': selected_device,
-            'devices': Apparato.objects.all().order_by('device_name'),
+            'devices': Apparato.active.all().order_by('device_name'),
             # Only show device selector if we didn't come from inventory
             'show_device_select': 'device_id' not in kwargs
         }
@@ -123,7 +123,7 @@ class VlanCreateView(View):
         context = {
             'formset': formset,
             'selected_device': selected_device,
-            'devices': Apparato.objects.all().order_by('device_name'),
+            'devices': Apparato.active.all().order_by('device_name'),
             'show_device_select': 'device_id' not in self.kwargs
         }
         return render(request, self.template_name, context)
@@ -182,13 +182,13 @@ class VlanListView(View):
         selected_device = Apparato.objects.filter(id=device_id).first() if device_id else None
         
         if not selected_device:
-            vlans =Apparato.objects.all()
+            vlans = Apparato.active.all()
         else:
             vlans = selected_device.vlans.all().exclude(vlan_description='security')
         context = {
             'selected_device': selected_device,
             'vlans': vlans,
-            'devices': Apparato.objects.all().order_by('device_name'),
+            'devices': Apparato.active.all().order_by('device_name'),
         }
         return render(request, self.template_name, context)
 

@@ -38,12 +38,12 @@ class InterfaceManagerView(TemplateView):
     def get_context_data(self, **kwargs):
         """Get context data for rendering the interface manager"""
         context = super().get_context_data(**kwargs)
-        context['devices'] = Apparato.objects.all().order_by('device_name')
+        context['devices'] = Apparato.active.all().order_by('device_name')
         if 'device_id' in self.kwargs or  "device" in self.request.GET:
             device_id = self.kwargs.get('device_id') or self.request.GET.get('device')
             print(f"Selected device ID: {device_id}")
             selected_device = Apparato.objects.filter(id=device_id).first()
-            context["devices"] = Apparato.objects.all().order_by('device_name')
+            context["devices"] = Apparato.active.all().order_by('device_name')
             context['selected_device'] = selected_device
             print(f'context', context)
             return context
@@ -77,7 +77,7 @@ class DeviceConfigAPI(View):
             return JsonResponse({'error': 'Device ID required'}, status=400)
         
         try:
-            device = Apparato.objects.get(id=device_id)
+            device = Apparato.active.get(id=device_id)
             
             # Get all interfaces with their current configuration
             allowed_vlans_prefetch = Prefetch(
@@ -170,7 +170,7 @@ class DeviceConfigAPI(View):
                 ['vlan_id', 'mode']
             )
             
-            device = Apparato.objects.get(id=config['device_id']) 
+            device = Apparato.active.get(id=config['device_id']) 
             access_interfaces, trunk_interfaces, reset_interfaces = [], [], []
             for interface in config['interfaces']:
                 if interface['mode'] == 'access':
@@ -580,7 +580,7 @@ class InterfaceDiscoveryView(View):
             return JsonResponse({'status': 'error', 'message': 'Device ID required'}, status=400)
 
         try:
-            device = Apparato.objects.get(id=device_id) 
+            device = Apparato.active.get(id=device_id) 
             if  device.protocol != "SSH":
                 # Handle OpenFlow devices
                 try:

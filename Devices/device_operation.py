@@ -7,6 +7,7 @@ from django.views.generic import TemplateView
 from django.views.generic.edit import UpdateView, DeleteView
 from django.core.cache import cache
 from django.shortcuts import redirect, render
+from django.contrib import messages
 from django.http import HttpResponseBadRequest, JsonResponse
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_exempt
@@ -212,7 +213,7 @@ class DeviceListView(TemplateView):
     template_name = 'Devices/device_list.html'    
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        apparati = Apparato.objects.all().order_by("device_name")  # Get all model instances
+        apparati = Apparato.active.all().order_by("device_name")  # Only non-deleted devices
         formset_data = []
         for device in apparati:
             formset_data.append({
@@ -224,7 +225,7 @@ class DeviceListView(TemplateView):
                 "device_layer":  device.device_layer,
             })
         context['devices'] = formset_data
-        return  context
+        return context
 
 # class DeviceDeleteView(DeleteView):
 #     model = Apparato
@@ -279,102 +280,19 @@ class DeviceDeleteView(DeleteView):
 
     def post(self, request, *args, **kwargs):
         print("=== POST METHOD CALLED ===")
-        print(f"POST data: {dict(request.POST)}")
-        return self.delete(request, *args, **kwargs)
-
-    def delete(self, request, *args, **kwargs): 
-        print("=== DELETE METHOD CALLED ===")
+        print(f"POST data: {dict(request.POST)}") 
         device = self.get_object()
+        # Soft-delete: mark the device as deleted instead of removing from DB
+        try:
+            device.is_deleted = True
+            device.save()
+            print(f"Device {device.id} marked as deleted (is_deleted=True).")
+        except Exception as e:
+            print(f"Error marking device as deleted: {str(e)}")
 
-        # --- Pre-deletion logic ---
-        if device.protocol == 'OpenFlow':
-            print(f"Device to delete: {device.device_name} (ID: {device.id})")
-            print(f"POST data: {request.POST}")
-            node_id = f"openflow:{device.datapath_id}"
-
-
-            # check if we should  delete config from device
-            if request.POST.get('delete_config') == 'true':
-                print("Starting comprehensive flow cleanup for OpenFlow device...")
-                deletion_results = {"success": [], "failed": []} 
-                # 1. Attempt to delete flows from configuration file
-                conf_file = Configfile.objects.filter(device=device).first()
-                if conf_file and conf_file.conf_file:
-                    try:
-                        print(f"Deleting flows from configuration file: {conf_file.file_path}")
-                        with conf_file.conf_file.open('r') as f:
-                            file_data = json.load(f)
-                        flows = file_data.get('flows', [])
-                        for flow in flows:
-                            delete_flow(node_id, flow.get('table_id', 0), flow.get('id'))
-                        deletion_results["success"].append(f"Flows from config file {conf_file.file_path}")
-                    except Exception as e:
-                        print(f"Error deleting flows from config file: {str(e)}")
-                        deletion_results["failed"].append(f"Config file flows: {str(e)}")
-                # 2. Use comprehensive flow deletion strategy to handle auto-generated flow IDs
-                try:
-                    remove_classification_flow(node_id)
-                    cleanup_table_flows(node_id)
-                    interfaces = Interfacce.objects.filter(device=device)
-                    interfaces = [interface.interface_name for interface in interfaces]
-                    
-                    # Clean up any remaining isolated interfaces (these should be minimal now)
-                    explicit_isolated = Interfacce.objects.filter(device=device, is_isolated=True)
-                    for interface in explicit_isolated:
-                        success = remove_isolated_interface(node_id, interface.interface_name)
-                        if success:
-                            deletion_results["success"].append(f"Isolation flow for {interface.interface_name}")
-                        else:
-                            deletion_results["failed"].append(f"Isolation flow for {interface.interface_name}")
-                    
-                    
-                    # Log summary
-                    print(f"Flow deletion summary:")
-                    print(f"  Successfully deleted: {len(deletion_results['success'])} flow categories")
-                    print(f"  Failed to delete: {len(deletion_results['failed'])} flow categories")
-                    
-                except Exception as e:
-                    print(f"Critical error during flow cleanup: {str(e)}")
-            
-
-        elif device.protocol == 'SSH':
-            
-            if request.POST.get('delete_config') == 'true': 
-                vlans = VLAN.objects.filter(device=device)
-                vlans = [vlan.vlan_number for vlan in vlans]
-                interfaces = Interfacce.objects.filter(device=device, vlan__isnull=False) 
-                interfaces = [interface.interface_name for interface in interfaces]
-                
-                try:
-                    device_params = {
-                            "host": device.ip_address,
-                            "device_type": device.device_type,
-                            "username": device.ssh_username,
-                            "password": device.decrypted_ssh_password,
-                            "secret": device.decrypted_enable_password,
-                        }
-                    netdev = NetworkDevice(device_params)
-                    if  vlans:
-                        print(f"Removing VLANs: {vlans}")
-                        try:
-                            netdev.delete_vlan(vlans)
-
-                        except Exception as e:
-                            print(f"SSH connection error: {str(e)}") 
-                    if  interfaces:
-                        print(f"Updating interfaces: {interfaces}")
-                        try:
-                            list_interfaces = [{"interface_name": interface, "vlan_id": 1} for interface in interfaces]
-                            netdev.assign_interf_vlan_access(list_interfaces)  # Remove VLAN assignment
-
-                        except Exception as e:
-                            print(f"SSH connection error: {str(e)}")
-                except Exception as e:
-                    print(f"SSH connection error: {str(e)}")
-            # only delete local DB records, not device config                
-        
-        super().delete(request, *args, **kwargs)
         return redirect(self.success_url)
+        #
+        
 
 
 # class DeviceDeleteView(DeleteView):
@@ -431,7 +349,7 @@ class DeviceStatusBatchView(View):
             device = Apparato.objects.filter(id=device_id).first()
             devices = [device] if device else [] 
         else: 
-            devices = Apparato.objects.all()
+            devices = Apparato.active.all()
         response_data = []
         
         for device in devices:

@@ -19,7 +19,7 @@ def process_ssh_devices(request):
             request.session.modified = True
             
             try:
-                device = Apparato.objects.get(id=device_id) 
+                device = Apparato.active.get(id=device_id) 
                 # Ensure the device has a VLAN object for isolation
                 vlan = VLAN.objects.get(vlan_description = "security",device=device )
                 # Prepare device parameters
@@ -66,7 +66,7 @@ def process_openflow_devices(request):
             
             for device_id in pending_ids:
                 try:
-                    device = Apparato.objects.get(id=device_id)
+                    device = Apparato.active.get(id=device_id)
                     # Get device parameters from ODL
                     device_params = get_devices_params(device.ip_address)
 

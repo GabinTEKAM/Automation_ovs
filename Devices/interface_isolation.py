@@ -166,7 +166,7 @@ def interface_isolation(request):
     """
     target_ip = request.data.get('ip_address')
     interface_name = request.data.get('interface_name').strip()
-    device = Apparato.objects.get(ip_address=target_ip) 
+    device = Apparato.active.get(ip_address=target_ip) 
     if  ":" in interface_name:
         interface_name = interface_name.split(":", 1)[1].strip()
     if interface_name.endswith(","):

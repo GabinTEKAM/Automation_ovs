@@ -57,48 +57,63 @@ class Apparato(models.Model):
     ssh_username = models.CharField(max_length=100, blank=True, null=True)
     ssh_password = models.BinaryField(blank=True, null=True)
     enable_password = models.BinaryField(blank=True, null=True)
+    # Soft-delete flag
+    is_deleted = models.BooleanField(default=False)
+
+    # Custom managers: default manager will only return non-deleted objects
+    objects = models.Manager()
+
+    class ActiveManager(models.Manager):
+        def get_queryset(self):
+            return super().get_queryset().filter(is_deleted=False)
+
+    # Use `active` to get only non-deleted devices, and `all_objects` to access everything
+    active = ActiveManager()
+    all_objects = models.Manager()
+    
+    class Meta:
+        constraints = [
+            # Ensure IP is unique among active (non-deleted) devices only
+            models.UniqueConstraint(
+                fields=['ip_address'],
+                condition=Q(is_deleted=False),
+                name='unique_active_ip'
+            )
+        ]
     
     def __init__(self, *args, **kwargs):
         self._plaintext_ssh_password = kwargs.pop('plaintext_ssh_password', None)
         self._plaintext_enable_password = kwargs.pop('plaintext_enable_password', None)
-        print((self._plaintext_ssh_password, self._plaintext_enable_password))
         super().__init__(*args, **kwargs)
     
     def _encrypt(self, value):
-        print(f"Encrypting value: {value}")
         return fernet.encrypt(value.encode()) if value else None
 
     def _decrypt(self, value):
         try:
             if isinstance(value, memoryview):
                 value = bytes(value)    
-            print(f"Decrypting value: {value}")
             return fernet.decrypt(value).decode() if value else None 
         except InvalidToken:
-            print("Decryption failed: Invalid token")
-            return None 
-    
+            return None
+
     def __str__(self):
         return f"Apparato {self.device_name}-{self.ip_address}"
 
     @property
     def decrypted_ssh_password(self):
-        print(f"Decrypting SSH password for {self.device_name}")
         return self._decrypt(self.ssh_password) if self.ssh_password else None
 
     @decrypted_ssh_password.setter
     def decrypted_ssh_password(self, value):
-        print(f"Setting decrypted SSH password for {self.device_name}")
         self.ssh_password = self._encrypt(value)
 
     @property
     def decrypted_enable_password(self):
-        print(f"Decrypting Enable password for {self.device_name}")
         return self._decrypt(self.enable_password) if self.enable_password else None
 
     @decrypted_enable_password.setter
     def decrypted_enable_password(self, value):
-        print(f"Setting decrypted Enable password for {self.device_name}")
         self.enable_password = self._encrypt(value)
 
     def clean(self):

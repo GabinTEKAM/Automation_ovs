@@ -101,7 +101,7 @@
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
 
-      <form id="deleteDeviceForm" method="POST">
+      <form id="deleteDeviceForm" method="POST" >
         {% csrf_token %}
         <!-- Add a hidden input that will be updated by JavaScript -->
         <input type="hidden" name="delete_config" id="deleteConfigInput" value="false">
@@ -116,8 +116,8 @@
 
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">No</button>
-          <button type="button" class="btn btn-danger" id="deleteDeviceOnlyBtn" value="False">Si, Elimina Solo dal Database</button>
-          <button type="button" class="btn btn-warning" id="deleteConfigBtn"value="True">Si, Elimina dal Database e ripristina Configurazione sull'apparato</button>
+          <button type="button" class="btn btn-danger" id="deleteDeviceOnlyBtn" value="False">Si, Elimina </button>
+          {% comment %} <button type="button" class="btn btn-warning" id="deleteConfigBtn"value="True">Si, Elimina dal Database e ripristina Configurazione sull'apparato</button> {% endcomment %}
         </div>
       </form>
 
@@ -158,21 +158,19 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // Handle "Elimina Solo Database" button
     deleteDeviceOnlyBtn.addEventListener('click', function () {
-        deleteConfigInput.value = "false";
-
-        console.log("Submitting form with delete_config = false");
-        showLoadingOverlay(`Eliminando dispositivo ${deviceNamePlaceholder.textContent}...`, "Attendere mentre il dispositivo viene rimosso dal database...");
+        showLoadingOverlay(`Eliminando dispositivo ${deviceNamePlaceholder.textContent}...`, "Attendere mentre il dispositivo viene rimosso ...");
         deleteForm.submit();
     });
 
     // Handle "Elimina con Configurazione" button
-    deleteConfigBtn.addEventListener('click', function () {
+   /* deleteConfigBtn.addEventListener('click', function () {
         deleteConfigInput.value = "true";
         console.log("Submitting form with delete_config = true");
         showLoadingOverlay(`Eliminando dispositivo ${deviceNamePlaceholder.textContent}...`, "Attendere mentre la configurazione viene rimossa...");
         deleteForm.submit();
 
     });
+    */
     // Loading Overlay Logic - Use global functions
     function showLoadingOverlay(title = "Verifica raggiungibilità del dispositivo...", message = "Attendere mentre la connessione viene verificata...") {
         if (window.showGlobalLoading) {

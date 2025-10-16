@@ -28,6 +28,14 @@ def configure_vlan_interfaces_parallel(node_id: str, interface_configs: List[Dic
     }
     
     def configure_single_interface(interface_config: Dict) -> tuple:
+        """Configure a single interface according to provided config.
+
+        Args:
+            interface_config (dict): Must include 'name', 'mode', 'vlan_id' and 'allowed_interfaces'.
+
+        Returns:
+            tuple: (interface_name, success: bool, error_message or None)
+        """
         interface_name = interface_config["name"]
         mode = interface_config["mode"]
         vlan_id = interface_config["vlan_id"]
@@ -84,6 +92,14 @@ def configure_vlan_access_ports_parallel(node_id: str, access_ports: List[Dict],
     }
     
     def configure_single_access_port(port_config: Dict) -> tuple:
+        """Configure a single access port.
+
+        Args:
+            port_config (dict): Must include 'name', 'vlan_id', and 'allowed_interfaces'.
+
+        Returns:
+            tuple: (port_name, success: bool, error_message or None)
+        """
         port_name = port_config["name"]
         vlan_id = port_config["vlan_id"]
         
@@ -133,6 +149,14 @@ def configure_vlan_trunk_ports_parallel(node_id: str, trunk_ports: List[Dict]) -
     }
     
     def configure_single_trunk_port(port_config: Dict) -> tuple:
+        """Configure a single trunk port.
+
+        Args:
+            port_config (dict): Must include 'name', 'vlan_id', and 'allowed_interfaces'.
+
+        Returns:
+            tuple: (port_name, success: bool, error_message or None)
+        """
         port_name = port_config["name"]
         vlan_id = port_config["vlan_id"]
         

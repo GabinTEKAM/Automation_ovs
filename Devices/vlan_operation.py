@@ -41,15 +41,25 @@ class VlanCreateView(View):
     template_name = 'Devices/create_vlan.html'
     
     def get_device(self):
-        """Helper method to get the selected device from URL or GET parameter"""
-        
+        """Retrieve the selected Apparato instance from URL kwargs or GET params.
+
+        Returns:
+            Apparato or None: The selected device instance, or None if not specified.
+        """
         device_id = self.kwargs.get('device_id') or self.request.GET.get('device')
         if device_id:
             return Apparato.active.filter(id=device_id).first()
         return None
     
     def get_formset(self, data=None):
-        """Helper method to create the formset"""
+        """Construct and return the VLAN formset.
+
+        Args:
+            data (QueryDict|None): POST data to bind to the formset (optional).
+
+        Returns:
+            ModelFormSet: The constructed formset (bound if data provided).
+        """
         VLANFormSet = modelformset_factory(
             VLAN,
             form=VlanForm,
@@ -64,7 +74,14 @@ class VlanCreateView(View):
         return VLANFormSet(queryset=VLAN.objects.none())
     
     def get(self, request, *args, **kwargs):
-        """Handle GET requests - show the form"""
+        """Render the VLAN creation page for the selected device.
+
+        Args:
+            request (HttpRequest): Incoming request.
+
+        Returns:
+            HttpResponse: Rendered page.
+        """
         selected_device = self.get_device()
         formset = self.get_formset()
         
@@ -80,7 +97,17 @@ class VlanCreateView(View):
         return render(request, self.template_name, context)
     
     def post(self, request, *args, **kwargs):
-        """Handle POST requests - process the form"""
+        """Process submitted VLAN creation formset and push configuration to the device.
+
+        Validates formset, saves VLAN objects attached to the selected device, and
+        applies changes to the physical device via SSH or OpenFlow depending on device protocol.
+
+        Args:
+            request (HttpRequest): The incoming POST with form data.
+
+        Returns:
+            HttpResponseRedirect or HttpResponse: Redirects on success or re-renders the form on error.
+        """
         selected_device = self.get_device()
         formset = self.get_formset(request.POST)
         
@@ -118,7 +145,15 @@ class VlanCreateView(View):
         return self.render_form(request, formset)
     
     def render_form(self, request, formset):
-        """Helper method to render the form with context"""
+        """Render the VLAN formset with the standard context.
+
+        Args:
+            request (HttpRequest): Incoming request.
+            formset (ModelFormSet): The formset to render.
+
+        Returns:
+            HttpResponse: Rendered template with context.
+        """
         selected_device = self.get_device()
         context = {
             'formset': formset,
@@ -129,10 +164,25 @@ class VlanCreateView(View):
         return render(request, self.template_name, context)
     
     class VlanFormSet(BaseModelFormSet):
-        """Your existing formset validation logic"""
+        """Formset validation for VLAN creation.
+
+        Ensures:
+        - No duplicate VLAN numbers within the submitted formset.
+        - No duplicate VLAN descriptions (case-insensitive).
+        - At least one non-deleted, valid VLAN form is present.
+
+        Raises:
+            ValidationError: If no valid VLAN forms are provided.
+        """
         def clean(self):
+            """Validate the submitted VLAN formset entries.
+
+            Ensures no duplicate VLAN numbers or descriptions are present and that
+            at least one non-deleted form is included. Raises ValidationError when
+            the validation rules are not met.
+            """
             super().clean()
-            
+
             if any(self.errors):
                 return
 
@@ -156,9 +206,9 @@ class VlanCreateView(View):
                     seen_numbers.add(vlan_number)
                     seen_descriptions.add(vlan_description.lower())
                     valid_forms.append(form)
-            
+
             if not valid_forms:
-                raise ValidationError("Add at least one VLAN") 
+                raise ValidationError("Add at least one VLAN")
 
 @method_decorator(login_required, name='dispatch')   
 class VlanListView(View):
@@ -177,7 +227,14 @@ class VlanListView(View):
     template_name = 'Devices/vlan_list.html'
     
     def get(self, request, *args, **kwargs):
-        """Handle GET requests - show the VLAN list"""
+        """Display the VLAN list for the selected device or list devices if none selected.
+
+        Args:
+            request (HttpRequest): Incoming request.
+
+        Returns:
+            HttpResponse: Rendered page containing VLANs and device selection context.
+        """
         device_id = kwargs.get('device_id') or request.GET.get('device')
         selected_device = Apparato.objects.filter(id=device_id).first() if device_id else None
         
@@ -223,16 +280,27 @@ class VlanUpdateView(UpdateView):
     form_class = VlanForm
     
     def post(self, request, *args, **kwargs):
+        """Handle POST for the UpdateView form submission.
+
+        Validates the provided form and dispatches to form_valid or form_invalid
+        accordingly. This method ensures `self.object` is set for later processing.
+        """
         self.object = self.get_object()
         print("self.object", self.object)
         form = self.get_form()
-        
+
         if form.is_valid():
             return self.form_valid(form)
         else:
             return self.form_invalid(form)
 
     def form_valid(self, form):
+        """Handle successful form submission.
+
+        Applies the database changes and then synchronizes the change to the
+        physical device using SSH or OpenFlow-specific helpers. Any warnings
+        from device push operations are returned to the caller via messages or JSON.
+        """
         old_vlan = VLAN.objects.get(pk=self.object.pk)  # Get original values before saving
         self.object = form.save()
         device = self.object.device
@@ -318,6 +386,10 @@ class VlanUpdateView(UpdateView):
             return super().form_valid(form)
 
     def form_invalid(self, form):
+        """Handle invalid form submissions for both AJAX and normal requests.
+
+        Returns JSON errors for AJAX clients, otherwise falls back to the base implementation.
+        """
         if self.request.headers.get('X-Requested-With') == 'XMLHttpRequest':
             return JsonResponse({
                 'success': False,
@@ -327,6 +399,10 @@ class VlanUpdateView(UpdateView):
             return super().form_invalid(form)
 
     def get_success_url(self):
+        """Return the URL to redirect to after a successful update.
+
+        The URL includes the device query parameter to return to the correct device context.
+        """
         return reverse('vlan-list') + f'?device={self.object.device.id}'
     
     def _reconfigure_affected_interfaces_on_update(self, netdev, updated_vlan):
@@ -389,10 +465,20 @@ class VLANDeleteView(DeleteView):
     template_name = "vlan_delete.html"  # your template
     
     def get_success_url(self):
+        """Return the URL to redirect to after a successful delete.
+
+        Redirects back to the VLAN list for the device the VLAN belonged to.
+        """
         # Redirect to the VLAN list for the same device
         return reverse('vlan-list') + f'?device={self.object.device.id}'
 
     def delete(self, request, *args, **kwargs):
+        """Delete the VLAN and reconfigure the device and database as needed.
+
+        Performs device-specific deletion steps (SSH/OpenFlow) and reconfigures
+        affected interfaces before removing the VLAN record.
+        Returns JSON for AJAX requests or redirects with messages for normal requests.
+        """
         self.object = self.get_object()
         device = self.object.device
         vlan_numero = self.object.vlan_number
@@ -546,13 +632,22 @@ class VLANDeleteView(DeleteView):
         
     
 def push_vlan_to_device(vlan_objects, device):
+    """Push a list of VLAN objects to a device via SSH.
+
+    This helper prepares the Netmiko/NetworkDevice configuration and invokes
+    the device API to create the provided VLANs. No-op for non-SSH devices.
+
+    Args:
+        vlan_objects (iterable[VLAN]): Iterable of VLAN model instances to push.
+        device (Apparato): The device instance where VLANs should be created.
+    """
     if device.protocol != 'SSH':
         return
-    
+
     vlan_list = [
-                    {"vlan_id": vlan.vlan_number, "vlan_name": vlan.vlan_description} 
-                    for vlan in vlan_objects
-                ]
+        {"vlan_id": vlan.vlan_number, "vlan_name": vlan.vlan_description}
+        for vlan in vlan_objects
+    ]
     config = {
         "host": device.ip_address,
         "device_type": device.device_type,
@@ -561,15 +656,23 @@ def push_vlan_to_device(vlan_objects, device):
         "secret": device.decrypted_enable_password,
     }
     netdev = NetworkDevice(config)
-    netdev.create_vlan(vlan_list) 
+    netdev.create_vlan(vlan_list)
 
 
 def  device_class(device):
+    """Create and return a NetworkDevice wrapper configured for the given device.
+
+    Args:
+        device (Apparato): Device model instance.
+
+    Returns:
+        NetworkDevice: Configured network device helper instance.
+    """
     config = {
         "host": device.ip_address,
         "device_type": device.device_type,
         "username": device.ssh_username,
         "password": device.decrypted_ssh_password,
         "secret": device.decrypted_enable_password,
-    } 
+    }
     return NetworkDevice(config)

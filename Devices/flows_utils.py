@@ -17,9 +17,19 @@ HEADERS = {
     'Accept': 'application/json'
 }
 def send_odl_request(method: str, url_suffix: str, data: Optional[Dict] = None, timeout: int = 30) -> requests.Response:
-    """Helper function to send requests to ODL"""
+    """
+        Helper function to send requests to ODL REST API
+        Args:
+            method (str): HTTP method ('get', 'post', 'put', 'delete')
+            url_suffix (str): The API endpoint suffix (e.g., '/nodes')
+            data (dict, optional): JSON payload for POST/PUT requests
+            timeout (int): Request timeout in seconds
+        Returns:
+            requests.Response: The response object from the requests library
+        Raises:
+            requests.exceptions.RequestException: If the request fails
+    """
     url = f"{ODL_BASE_URL}{url_suffix}"
-    print(f"Sending {method.upper()} request to ODL: {url} with data: {data}")
     try:
         response = requests.request(
             method,
@@ -32,14 +42,19 @@ def send_odl_request(method: str, url_suffix: str, data: Optional[Dict] = None, 
         response.raise_for_status()
         return response
     except requests.exceptions.RequestException as e:
-        print(f"ODL API error: {str(e)}")
         if hasattr(e, 'response') and e.response is not None:
-            print(f"Response content: {e.response.text}")  # Add this line
+            print(f"Response content: {e.response.text}")
         raise
 
 def get_nodes()-> Dict:
-    """Get all nodes from ODL"""
-    """Returns a dict with all nodes and their interfaces"""
+    """
+        Fetch the list of nodes from ODL
+        Returns:
+            dict: Parsed JSON response containing nodes data
+        In case of failure, returns an empty nodes structure.
+        Side Effects:
+            Makes a GET request to the ODL REST API
+    """
     url_suffix = "/operational/opendaylight-inventory:nodes"
     try: 
         resp = send_odl_request("get",url_suffix )
@@ -49,8 +64,15 @@ def get_nodes()-> Dict:
     
 
 def  get_devices_params(ip:str) -> Optional[Dict]: 
-    """Get device parameters from ODL based on IP address"""
-    """Returns a dict with 'datapath_id' and 'Interfaces'"""
+    """
+        Fetch device parameters (datapath ID and interfaces) from ODL by IP address
+        Args:
+            ip (str): IP address of the device to look up
+        Returns:
+            dict: Dictionary with 'datapath_id' and 'Interfaces' list if found, None otherwise  
+        Side Effects:
+            Makes a GET request to the ODL REST API
+    """
     
     nodes = get_nodes()  # Fresh data each call
     for node in nodes['nodes']['node']:
@@ -65,8 +87,15 @@ def  get_devices_params(ip:str) -> Optional[Dict]:
     return None 
 
 def get_device_status(ip: str) -> str:
-    """Check if the device is up based on its IP address"""
-    """Returns 'up' if any interface is live, otherwise 'down'"""
+    """
+        Check if an Openflow device with the given IP is connected and its status (up/down)
+        Args:
+            ip (str): IP address of the device to check
+        Returns:
+            str: 'up' if the device is connected and live, 'down' otherwise
+        Side Effects:
+            Makes a GET request to the ODL REST API
+    """
     nodes = get_nodes()  # Fresh data each call
     for node in nodes.get('nodes', {}).get('node', []):
         print(f"Checking node: {node.get('id')}")
@@ -79,7 +108,13 @@ def get_device_status(ip: str) -> str:
     return "down"
 
 def find_node_by_ip(ip: str) -> Optional[str]:
-    """Find the node ID by its IP address in the ODL nodes data"""
+    """
+        Find the node ID corresponding to a given IP address 
+        Args:
+            ip (str): IP address to search for
+        Returns:
+            str: Node ID if found, None otherwise
+    """
     nodes_data = get_nodes() # Fresh data each call
     for node in nodes_data['nodes']['node']:
         node_id = node['id']  # e.g., openflow:1
@@ -90,17 +125,16 @@ def find_node_by_ip(ip: str) -> Optional[str]:
     return None
 
 def get_port_number_by_name( node_id:str, port_name:str) -> Optional[str]:
-    """Find the port number by its name in the specified node
-    
-    Args:
-        nodes_data: The complete nodes data structure
-        node_id: ID of the node to search in
-        port_name: Name of the port to find
-        
-    Returns:
-        The port number if found, None otherwise
     """
-    print(f"Searching for port {port_name} in node {node_id}")
+        Find the port number by its name in the specified node
+        
+        Args:
+            node_id (str): ID of the node to search in
+            port_name (str): Name of the port to find
+            
+        Returns:
+            The port number if found, None otherwise
+    """
     nodes = get_nodes()  # Fresh data each call
     # Iterate through the nodes to find the specified node
     for node in nodes['nodes']['node']:
@@ -123,14 +157,21 @@ def flow_from_file(node_id, table_id, flow_id, flow_body):
 
 def delete_flow_robust(node_id: str, table_id: int, flow_id: str) -> bool:
     """
-    Robust flow deletion that tries multiple approaches for auto-generated flows
+        Delete a specific flow from a node, with robust error handling for special characters in flow ID
+        Args:
+            node_id (str): ID of the node
+            table_id (int): Table ID where the flow resides
+            flow_id (str): ID of the flow to delete
+        Returns:
+            bool: True if deletion was successful, False otherwise
+        Side Effects:
+            Makes DELETE requests to the ODL REST API
     """
     # URL-encode the flow ID to handle special characters
     encoded_flow_id = quote(flow_id, safe='')
     alt_flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/{table_id}/flow/{encoded_flow_id}"
     try:
         send_odl_request("DELETE", alt_flow_url)
-        print(f"✅ Successfully deleted flow {flow_id} using alternative URL")
         return True
     except requests.exceptions.HTTPError as e:
         if e.response.status_code != 404:
@@ -139,9 +180,6 @@ def delete_flow_robust(node_id: str, table_id: int, flow_id: str) -> bool:
     return False
 
 
-def delete_flow(node_id, table_id, flow_id):
-    """Delete a specific flow from a node"""
-    return delete_flow_robust(node_id, table_id, flow_id)
 
 def access_interface_vlan(node_id: str, interface_name: str, vlan_id: int, allowed_interfaces: list) -> bool:
     """Assign a VLAN to a specific interface on a node in access mode
@@ -386,19 +424,31 @@ def isolated_interface(node_id: str, interface_name: str) -> bool:
         return False
     
 def remove_isolated_interface(node_id: str, interface_name: str) -> bool:
-    """Remove isolation flow from a specific interface"""
+    """
+        Remove isolation flow from a specific interface
+        Args:
+            node_id (str): OpenFlow node ID (e.g., "openflow:123")
+            interface_name (str): Name of the interface to remove isolation from
+        Returns:
+            bool: True if removal was successful, False otherwise
+        Side Effects:
+            May impact traffic flow for the specified interface
+    """
     flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/0/flow/isolate-interface-{interface_name}"
     try:
         send_odl_request("DELETE", flow_url)
-        print(f"Removed isolation flow for interface {interface_name}")
         return True
     except requests.exceptions.RequestException as e:
-        print(f"Error removing isolation flow: {e}")
         return False
 
 def create_classification_flow(node_id: str,  redirect_table: int = 1) -> bool:
     """
-    Create high-priority flow in table 0 to redirect traffic to another table
+        Create high-priority flow in table 0 to redirect traffic to another table
+        Args:
+            node_id (str): OpenFlow node ID (e.g., "openflow:123")
+            redirect_table (int): Table ID to redirect traffic to (default is 1)
+        Returns:
+            bool: True if creation was successful, False otherwise
     """
     
     flow_id = f"redirect__to_table_{redirect_table}"
@@ -433,12 +483,16 @@ def create_classification_flow(node_id: str,  redirect_table: int = 1) -> bool:
         send_odl_request("PUT", flow_url, data=flow_body)
         return True
     except requests.exceptions.RequestException as e:
-        print(f"❌ Error creating classification flow: {e}")
         return False 
 
 def remove_classification_flow(node_id: str, redirect_table: int = 1) -> bool:
     """
-    Remove the classification flow that redirects traffic to another table
+        Remove the classification flow that redirects traffic to another table
+        Args:
+            node_id (str): OpenFlow node ID (e.g., "openflow:123")
+            redirect_table (int): Table ID that traffic was redirected to (default is 1)
+        Returns:
+            bool: True if removal was successful, False otherwise
     """
     flow_id = f"redirect__to_table_{redirect_table}"
     flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/0/flow/{flow_id}"

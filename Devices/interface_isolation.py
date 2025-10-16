@@ -28,6 +28,12 @@ class InterfaceIsolatedView(View):
     template_name = 'Devices/interfaces_isolated2.html'
     
     def get(self, request):
+        """Render a dashboard listing all currently isolated interfaces.
+
+        The view collects interfaces marked as isolated and includes their
+        current isolation timestamp from the associated Isolation_History record.
+        Returns a rendered HTML page with the list.
+        """
         # Get isolated interfaces with their current isolation date from the history
         interfaces = Interfacce.objects.filter(is_isolated=True).select_related('device', 'current_isolation').values(
             'id', 
@@ -48,6 +54,13 @@ class InterfaceIsolatedView(View):
         return render(request, self.template_name, {'interfaces': interface_list}) 
     
     def  post(self, request): 
+        """Remove isolation from a selected interface.
+
+        The request body must contain JSON with key 'interface_id'. Depending on the device
+        protocol, the method will either connect via SSH to reassign the VLAN or use OpenFlow
+        utilities to remove the isolation flow. The interface database record is updated on success.
+        Returns a JsonResponse indicating success or failure.
+        """
         try: 
             interface_id  = json.loads(request.body)["interface_id"]
             interface = Interfacce.objects.get(id= interface_id)
@@ -163,6 +176,11 @@ def interface_isolation(request):
 
     Raises:
         Exception: If device or VLAN lookup fails, or if isolation operation encounters an error.
+    """
+    """API endpoint to isolate a network interface by assigning it to the security VLAN.
+
+    Expects `ip_address` and `interface_name` in the request data. Uses SSH or OpenFlow
+    depending on the device protocol. Returns a DRF Response with details about the isolation result.
     """
     target_ip = request.data.get('ip_address')
     interface_name = request.data.get('interface_name').strip()

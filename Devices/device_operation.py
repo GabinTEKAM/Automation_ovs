@@ -14,10 +14,8 @@ from django.views.decorators.csrf import csrf_exempt
 from django.db import transaction
 from django.urls import reverse_lazy
 from django.contrib.auth.decorators import login_required
-
-
 from Devices.Devices_connect import NetworkDevice
-from Devices.flows_utils import  cleanup_table_flows, delete_flow, get_device_status, remove_classification_flow,  remove_isolated_interface, cleanup_table_flows
+from Devices.flows_utils import    get_device_status
 from .device_registrations_utils import process_openflow_devices,  process_ssh_devices  
 from .forms import ApparatoForm, ApparatoUpdateForm
 from .models import  * 
@@ -46,15 +44,38 @@ class DeviceRegistrationView(View):
     template_name = 'Devices/device_registration.html'
 
     def get(self, request, *args, **kwargs):
+        """Render an empty device registration formset.
+
+        Args:
+            request (HttpRequest): The incoming request.
+
+        Returns:
+            HttpResponse: Rendered registration page with an empty formset.
+        """
         DeviceFormSet = modelformset_factory(Apparato, form=ApparatoForm, extra=1, can_delete=True)
         formset = DeviceFormSet(queryset=Apparato.objects.none())
         return render(request, self.template_name, {'formset': formset})
 
     @method_decorator(csrf_exempt)
     def dispatch(self, *args, **kwargs):
+        """Override dispatch to exempt CSRF for specific POST handling.
+
+        This view intentionally exempts CSRF to allow session-driven background processing.
+        """
         return super().dispatch(*args, **kwargs)
 
     def post(self, request, *args, **kwargs):
+        """Process posted device registration forms.
+
+        Validates the formset, saves devices atomically, creates a default security VLAN
+        for each device and initializes session state used by background processors.
+
+        Args:
+            request (HttpRequest): The incoming POST request containing the formset data.
+
+        Returns:
+            HttpResponseRedirect or HttpResponse: Redirects to device list on success; renders the form with errors otherwise.
+        """
         if 'submit_form' in request.POST:
             DeviceFormSet = modelformset_factory(Apparato, form=ApparatoForm, extra=0, can_delete=True)
             formset = DeviceFormSet(request.POST)
@@ -67,7 +88,7 @@ class DeviceRegistrationView(View):
                         for proto in ('OpenFlow', 'SSH')
                     ] 
                     VLAN.objects.bulk_create(
-                        [VLAN(device=device, vlan_number=4094, vlan_description="security") for device in devices]
+                        [VLAN(device=device, vlan_number=999, vlan_description="security") for device in devices]
                     )
 
                     # Initialize session state
@@ -117,6 +138,11 @@ class DeviceUpdateView(UpdateView):
     success_url = reverse_lazy('index')
 
     def get_form_kwargs(self):
+        """Return kwargs for the update form, injecting 'has_interfaces'.
+
+        Returns:
+            dict: Form kwargs including 'has_interfaces' boolean which disables some fields when true.
+        """
         kwargs = super().get_form_kwargs()
         device = self.get_object()
         has_interfaces = Interfacce.objects.filter(device_id=device.id).exists()
@@ -124,7 +150,17 @@ class DeviceUpdateView(UpdateView):
         return kwargs
 
     def form_valid(self, form):
-        # device = self.get_object()
+        """Handle a valid update form by encrypting passwords and saving the device.
+
+        The method enforces protection of protocol and device_type when the device has interfaces,
+        and encrypts any provided SSH/enable passwords before saving.
+
+        Args:
+            form (ModelForm): The validated form instance.
+
+        Returns:
+            HttpResponseRedirect: Result of the parent form_valid() method (redirect to success_url).
+        """
         device = form.save(commit=False)
         has_interfaces = Interfacce.objects.filter(device_id=device.id).exists()
         # Server-side enforcement (protection from tampering)
@@ -151,7 +187,6 @@ class DeviceCSVImportView(View):
                 - ip_address
                 - device_type
                 - protocol (defaults to 'SSH' if missing)
-                - device_layer (defaults to 'L2' if missing)
                 - ssh_username
                 - ssh_password
                 - enable_password
@@ -161,6 +196,18 @@ class DeviceCSVImportView(View):
             - Requires user authentication (login_required).
     """
     def post(self, request, *args, **kwargs):
+        """Handle CSV upload and parse devices from the uploaded file.
+
+        Expects a multipart POST with a file field named 'csv_file'. The CSV must include a header
+        row and at least one data row. Parsed device dicts are returned as JSON on success.
+
+        Args:
+            request (HttpRequest): Incoming POST request containing the uploaded CSV file.
+
+        Returns:
+            JsonResponse: On success returns {'status': 'success', 'devices': [...]},
+                on failure returns {'status': 'error', 'message': ...} with an appropriate HTTP status.
+        """
         if request.FILES.get('csv_file'):
             try:
                 csv_file = request.FILES['csv_file']
@@ -212,6 +259,14 @@ class DeviceListView(TemplateView):
     """
     template_name = 'Devices/device_list.html'    
     def get_context_data(self, **kwargs):
+        """Build the context data for the devices list template.
+
+        Aggregates active Apparato instances and transforms them into a list of serializable
+        dictionaries used by the template.
+
+        Returns:
+            dict: Template context containing a 'devices' key with list of device dicts.
+        """
         context = super().get_context_data(**kwargs)
         apparati = Apparato.active.all().order_by("device_name")  # Only non-deleted devices
         formset_data = []
@@ -246,49 +301,43 @@ class DeviceListView(TemplateView):
 
 @method_decorator(login_required, name='dispatch')
 class DeviceDeleteView(DeleteView):
-    """
-    View for handling the deletion of Apparato (device) objects.
-    This view extends Django's DeleteView and provides custom pre-deletion logic
-    for devices using either the 'OpenFlow' or 'SSH' protocol. Depending on the protocol
-    and the user's request, it performs additional cleanup actions before deleting the device.
-    OpenFlow devices:
-        - If 'delete_config' is set to 'true' in the POST data, attempts to delete flows
-          associated with the device, either from a configuration file or by constructing
-          flow IDs for interfaces and VLANs.
-        - Handles exceptions during flow deletion and logs errors.
-    SSH devices:
-        - If 'delete_config' is set to 'true', connects to the device via SSH and removes VLANs
-          and updates interfaces to remove VLAN assignments.
-        - Handles exceptions during SSH operations and logs errors.
-        - If 'delete_config' is not set, skips device configuration changes and only deletes
-          local database records.
-    The actual database deletion is simulated (the object is not deleted), and the user is redirected
-    to the device list view after the operation.
+    """DeviceDeleteView handles the deletion of Apparato devices using a soft-delete approach.
+    This view extends Django's DeleteView to override the default deletion behavior.
+    Instead of removing the Apparato instance from the database, it sets the `is_deleted`
+    attribute to True, effectively marking the device as deleted while retaining its data.
     Attributes:
-        model (Apparato): The device model to be deleted.
+        model (Apparato): The model class representing the device.
         success_url (str): URL to redirect to after successful deletion.
-        template_name (str): Template used for the confirmation page.
+        template_name (str): Template used to confirm device deletion.
     Methods:
-        post(request, *args, **kwargs): Handles POST requests and delegates to delete().
-        delete(request, *args, **kwargs): Performs pre-deletion logic based on device protocol,
-            then simulates deletion and redirects.
+        post(request, *args, **kwargs): Handles POST requests to perform the soft-delete.
+            - Marks the device as deleted by setting `is_deleted=True`.
+            - Saves the updated device instance.
+            - Redirects to the success URL.
     """
-
+    
     model = Apparato
     success_url = reverse_lazy('device-list')
     template_name = 'Devices/device_confirm_delete.html'
 
     def post(self, request, *args, **kwargs):
-        print("=== POST METHOD CALLED ===")
-        print(f"POST data: {dict(request.POST)}") 
+        """Handle POST for device deletion.
+
+        This view implements a soft-delete by setting `is_deleted=True` on the target Apparato and saving.
+
+        Args:
+            request (HttpRequest): Incoming POST which may include deletion options.
+
+        Returns:
+            HttpResponseRedirect: Redirects to `success_url` after marking the device deleted.
+        """
         device = self.get_object()
         # Soft-delete: mark the device as deleted instead of removing from DB
         try:
             device.is_deleted = True
             device.save()
-            print(f"Device {device.id} marked as deleted (is_deleted=True).")
         except Exception as e:
-            print(f"Error marking device as deleted: {str(e)}")
+            raise e
 
         return redirect(self.success_url)
         #
@@ -344,6 +393,19 @@ class DeviceStatusBatchView(View):
     """
     
     def get(self, request,device_id = None, **kwargs):
+        """Return status information for one or multiple devices.
+
+        If a `device_id` is provided (either as a path parameter or query parameter),
+        the status for that single device is returned. Otherwise the status for all
+        active devices is returned. Results are cached briefly to avoid repeated probes.
+
+        Args:
+            request (HttpRequest): Incoming request, may include 'device_id' query parameter.
+            device_id (int|None): Optional device id to filter the result to one device.
+
+        Returns:
+            JsonResponse: A JSON array of device status objects.
+        """
         device_id = device_id or request.GET.get('device_id')
         if device_id:
             # Use the 'active' manager so we only return non-deleted (active) devices
@@ -378,10 +440,21 @@ class DeviceStatusBatchView(View):
                 "status": status,
                 "protocol": device.protocol,
             })
-        print(f"Device status response: {response_data}")
         return JsonResponse(response_data, safe=False)
 
     def check_ssh_device(self, device):
+        """Check device reachability using SSH.
+
+        Attempts to establish an SSH connection using NetworkDevice. If connection
+        and immediate disconnect succeed the device is considered 'up'. Exceptions
+        are caught and treated as a 'down' status.
+
+        Args:
+            device (Apparato): The device instance to check.
+
+        Returns:
+            str: 'up' if SSH connection succeeded, otherwise 'down'.
+        """
         print("device", device)
         try:
             device_params = {
@@ -402,6 +475,17 @@ class DeviceStatusBatchView(View):
             return "down"
 
     def check_openflow_device(self, device):
+        """Check device status via OpenFlow controller utilities.
+
+        Uses the project's `get_device_status` helper to query the OpenFlow controller
+        for the device status. Any exceptions are converted to a 'down' status.
+
+        Args:
+            device (Apparato): The device instance to check.
+
+        Returns:
+            str: Status string (e.g., 'up' or 'down').
+        """
         try:
             return get_device_status(device.ip_address) or "down"
         except Exception:
@@ -421,6 +505,14 @@ class DeviceListInventoryView(DeviceListView):
     """
     template_name = 'Devices/device_inventory.html'
     def get_context_data(self, **kwargs):
+        """Build context data for the inventory listing template.
+
+        Returns a list of devices enriched with their configuration state to be rendered
+        in the inventory template.
+
+        Returns:
+            dict: Template context containing a 'devices' key with device dictionaries.
+        """
         context = super().get_context_data(**kwargs)
 
         apparati = Apparato.with_configuration_state().filter(is_deleted=False).order_by("device_name")
@@ -454,8 +546,17 @@ class DeviceConfigCli(View):
         JsonResponse containing device configuration data or error messages.
     """
     def get(self, request, *args, **kwargs):
+        """Fetch and return the device configuration via SSH.
+
+        Args:
+            request (HttpRequest): Incoming GET request. Requires 'device_id' query parameter.
+
+        Returns:
+            JsonResponse: On success returns {'vlan_data': ..., 'interfaces_data': ...}.
+                If the device is missing or an error occurs an error JSON with the
+                appropriate HTTP status is returned.
+        """
         device_id = request.GET.get('device_id')
-        print(f"Fetching device config for ID: {device_id}")
         if not device_id:
             return JsonResponse({'error': 'Device ID is required'}, status=400)
 
@@ -472,11 +573,8 @@ class DeviceConfigCli(View):
                 "secret": device.decrypted_enable_password,
             })
             config = netdev.get_device_config()
-            print(f"Device config fetched for ID {device_id}: {config}")
             return JsonResponse({'vlan_data': config[0], 'interfaces_data': config[1]}, status=200)
         except Exception as e: 
-            print(f"Error fetching device config: {str(e)}")
-            print(f"Failed to fetch device config for ID {device_id}: {str(e)}")
             return JsonResponse({'error': str(e)}, status=500)
         
 @method_decorator(login_required, name='dispatch')

@@ -17,6 +17,14 @@ class Isolation_HistoryAdmin(admin.ModelAdmin):
     readonly_fields = ['is_active']
     
     def is_active(self, obj):
+        """Return whether the isolation history record is currently active.
+
+        Args:
+            obj (Isolation_History): The history instance being displayed.
+
+        Returns:
+            bool: True if the isolation is active (no reinitialization date), False otherwise.
+        """
         return obj.is_active
     is_active.boolean = True
     is_active.short_description = 'Currently Isolated'
@@ -29,6 +37,14 @@ class InterfacceAdmin(admin.ModelAdmin):
     inlines = [Isolation_HistoryInline]
     
     def isolation_count(self, obj):
+        """Return the number of isolation events for the given interface.
+
+        Args:
+            obj (Interfacce): The interface instance being displayed.
+
+        Returns:
+            int: Count of isolation history records for this interface.
+        """
         return obj.isolation_count
     isolation_count.short_description = 'Isolation Events'
 

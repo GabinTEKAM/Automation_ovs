@@ -3,9 +3,9 @@ Efficient OpenFlow Interface Management
 Provides targeted flow operations instead of global cleanup
 """
 
-from typing import List, Dict, Optional
-from .flows_utils import delete_interface_flows, reset_interface_flows
-from .models import Interfacce, VLAN, Apparato
+from typing import List, Dict
+from .flows_utils import delete_interface_flows
+from .models import Interfacce, Apparato
 
 
 def batch_reset_interfaces_openflow(device: Apparato, interface_names: List[str]) -> Dict:

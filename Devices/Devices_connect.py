@@ -29,6 +29,11 @@ class TemplateLoader:
                 FileNotFoundError: If the specified template cannot be found.
     """
     def __init__(self, template_dir="devices_templates"):
+        """Initialize the template loader.
+
+        Args:
+            template_dir (str): Directory relative to this file where templates live.
+        """
         base_dir = os.path.dirname(os.path.abspath(__file__))  
         full_path = os.path.join(base_dir, template_dir)     
         self.env = Environment(
@@ -38,6 +43,19 @@ class TemplateLoader:
         )
     
     def render(self, vendor, template_name, context):
+        """Render a Jinja2 template and return it as a list of lines.
+
+        Args:
+            vendor (str): Subdirectory vendor name.
+            template_name (str): Template filename without extension.
+            context (dict): Context variables for rendering.
+
+        Returns:
+            list[str]: Rendered template split into lines.
+
+        Raises:
+            FileNotFoundError: If the template cannot be found.
+        """
         template_path = f"{vendor}/{template_name}.j2"
         try:
             template = self.env.get_template(template_path)
@@ -48,6 +66,11 @@ class TemplateLoader:
     
 class NetworkDevice:
     def __init__(self, device_info):
+        """Initialize NetworkDevice with connection parameters.
+
+        Args:
+            device_info (dict): Dictionary with keys 'host', 'device_type', 'username', 'password', 'secret'.
+        """
         self.device_info = device_info
         self.device_type = device_info['device_type']
         self.connection = None
@@ -55,15 +78,23 @@ class NetworkDevice:
         
         # Device type to Netmiko device_type mapping
         self._netmiko_type_map = {
-            'cisco_ios': 'cisco_ios',
-            'huawei': 'huawei',
-            'hp_procurve': 'hp_procurve',
-            'aruba_aoscx': 'aruba_os',
-            'dlink': 'dlink_ds'
-        }
+                'cisco_ios': 'cisco_ios',
+                'huawei': 'huawei',
+                'hp_procurve': 'hp_procurve',
+                'aruba_aoscx': 'aruba_os',
+                'dlink': 'dlink_ds'
+            }
 
     def connect(self, max_retries=1, retry_delay=5):
-        """Establish SSH connection with error handling"""
+        """
+        Establish SSH connection with error handling.
+        Args:
+            max_retries (int): Number of connection attempts.
+            retry_delay (int): Delay between connection attempts in seconds.
+
+        Returns:
+            bool: True if connection is successful, raises DeviceConnectionError otherwise.
+        """
         netmiko_params = {
             'device_type': self._netmiko_type_map.get(self.device_type, 'cisco_ios'),
             'host': self.device_info['host'],
@@ -90,7 +121,10 @@ class NetworkDevice:
         raise DeviceConnectionError(f"Failed to connect after {max_retries} attempts")
 
     def disconnect(self):
-        """Close connection gracefully"""
+        """Close connection gracefully
+            Side Effects:
+                Closes the SSH connection if it is open.
+        """
         if self.connection:
             try:
                 self.connection.disconnect()
@@ -101,8 +135,15 @@ class NetworkDevice:
                 self.connection = None
 
     def _send_commands(self, commands):
-        """Internal method to send commands with error handling"""
+        """
+        Internal method to send commands with error handling.
 
+        Args:
+            commands (list[str]): List of commands to send to the device.
+
+        Returns:
+            bool: True if commands were sent successfully, False otherwise.
+        """
         try:
             if not self.connection:
                 self.connect()
@@ -146,29 +187,6 @@ class NetworkDevice:
             print(f"VLAN creation failed: {str(e)}")
             raise
 
-    def assign_vlan(self, interface, vlan_id, mode='access', **kwargs):
-        """Assign VLAN to interface"""
-        context = {
-            'interface': interface,
-            'vlan_id': vlan_id,
-            'mode': mode,
-            **kwargs
-        }
-        
-        try:
-            template = f"interface/assign_{mode}"
-            commands = self.template_loader.render(
-                self.device_type,
-                template,
-                context
-            )
-            print("Commands to be sent:", commands)
-            self._send_commands(commands)
-            print(f"Assigned VLAN {vlan_id} to {interface} ({mode} mode)")
-        except Exception as e:
-            print(f"VLAN assignment failed: {str(e)}")
-            raise
-
     def __enter__(self):
         """Context manager entry"""
         self.connect()
@@ -176,6 +194,11 @@ class NetworkDevice:
     
     
     def interface_discovery(self):
+        """Discover interfaces from the device using a discovery template.
+
+        Returns:
+            list[str]: List of discovered interface names. Returns [] on error.
+        """
         if not self.connection:
             self.connect()
         try:
@@ -183,12 +206,12 @@ class NetworkDevice:
             interface_output = self.connection.send_command(command[0]) 
             return self.__class__.parsing_interfaces(interface_output)
         except Exception as e : 
-            print(str(e))
+            return []
         finally: 
             self.disconnect()
         # return self.__class__.parsing_interfacce(interf_list) 
-    
-    def delete_vlan(self, vlan_list):
+
+    def delete_vlan(self, vlan_list: list[int]):
         """
         Delete one or more VLANs using a template.
 
@@ -206,43 +229,64 @@ class NetworkDevice:
                 )
                 all_commands.extend(commands)
             except Exception as e:
-                print(f"Failed to render VLAN {vlan_id}: {str(e)}")
                 raise
             
         try:
             self._send_commands(all_commands)
         except Exception as e:
-            print(f"VLAN deletion failed: {str(e)}")
-            raise 
+            raise
+
+             
     
-    def assign_interf_vlan_access(self, mapping_list):
-        """ Assign VLANs to multiple interfaces based on a mapping dictionary.  
-        :param mapping_dict: Dict[str, int] - Keys are interface names, values are VLAN IDs
+    def assign_interf_vlan_access(self, mapping_list: list[dict]):
+        """Assign VLANs to multiple interfaces based on a mapping list.
+
+        Args:
+            mapping_list (list[dict]): A list of dictionaries, each containing
+                'interface_name' (str): The name of the interface.
+                'vlan_id' (int): The VLAN ID to assign to the interface.
+
+        Returns:
+            None
+
+        Raises:
+            Exception: Propagates any exception raised during command rendering or sending.
+
+        Example:
+            mapping_list = [
+                {'interface_name': 'GigabitEthernet0/1', 'vlan_id': 10},
+                {'interface_name': 'GigabitEthernet0/2', 'vlan_id': 20}
+            ]
+            assign_interf_vlan_access(mapping_list)
         """
-        print("Mapping list for VLAN assignment:", mapping_list)
         # mapping_list is a list of dicts: [{'interface_name': ..., 'vlan_id': ...}, ...]
         context = {
             'interface_vlan_mapping': mapping_list
         }
-        print("Context for VLAN assignment:", context)
         try:
             commands = self.template_loader.render(
                 self.device_type,
                 'assign_vlan_access',
                 context
             )
-            print("Commands to be sent:", commands)
             self._send_commands(commands)
         except Exception as e:
-            for mapping in mapping_list:
-                print(f"Failed to assign VLAN {mapping['vlan_id']} to {mapping['interface_name']}: {str(e)}")
             raise
-    
-    def assign_interf_vlan_trunk(self, mapping_list):
-        """ Assign VLANs to multiple interfaces in trunk mode based on a mapping dictionary.  
-        :param mapping_dict: Dict[str, int] - Keys are interface names, values are VLAN IDs
+
+    def assign_interf_vlan_trunk(self, mapping_list: list[dict]):
         """
-        print("Mapping list for VLAN trunk assignment:", mapping_list)
+        Assigns VLAN trunk configurations to device interfaces based on the provided mapping list.
+        Each item in `mapping_list` should be a dictionary containing:
+            - 'interface_name': str, the name of the interface to configure.
+            - 'vlan_native': int or str, the native VLAN ID for the trunk.
+            - 'allowed_vlans': list of int or str, VLAN IDs allowed on the trunk.
+        The method renders the appropriate configuration commands using a template loader and sends them to the device.
+        Args:
+            mapping_list (list[dict]): List of interface-to-VLAN trunk mappings.
+        Raises:
+            Exception: Propagates any exception encountered during command rendering or sending.
+        """
+        
         # mapping_list is a list of dicts: [{'interface_name': ..., 'vlan_native': ..., 'allowed_vlans': [...]}, ...]
         context = {
             'interface_vlan_mapping': mapping_list
@@ -255,8 +299,6 @@ class NetworkDevice:
             )
             self._send_commands(commands)
         except Exception as e:
-            for mapping in mapping_list:
-                print(f"Failed to assign VLAN {mapping['vlan_native']} to {mapping['interface_name']}: {str(e)}")
             raise
         
     @staticmethod
@@ -295,79 +337,6 @@ class NetworkDevice:
 
         return interfaces
     
-    def get_port_from_mac(self, mac_address):
-        """
-        Get MAC address mapping using a template.
-
-        :param mac_address: str - The MAC address to query
-        """
-        context = {'mac_address': mac_address}
-
-        try:
-            commands = self.template_loader.render(
-                self.device_type,
-                'mac_address_mapping',
-                context
-            )
-            if not self.connection:
-                self.connect() 
-            output = self.connection.send_command(commands[0])
-            # Assuming the output is in a format that can be parsed
-
-            lines = output.splitlines()
-            for line in lines:
-                # Skip header or empty lines
-                if line.strip() == "" or line.startswith("Vlan") or line.startswith("-") or line.startswith("Mac Address Table"):
-                    continue
-                
-                parts = line.split()
-                if len(parts) >= 4:
-                    # Assuming the format is: Vlan Mac Address Type Ports
-                    vlan, mac, _, port = parts[0], parts[1], parts[2], parts[3]
-                    # Check if the MAC address matches 
-                    if mac.lower().strip() == mac_address.lower().strip():
-                        return port
-            return None
-
-        except Exception as e:
-            print(f"Failed to get MAC address mapping: {str(e)}")
-            raise
-        finally:
-            if self.connection:
-                self.disconnect()
-    
-    def get_device_config(self): 
-        """
-        Get device configuration using a template.
-        """
-        try:
-            commands = self.template_loader.render(
-                self.device_type,
-                "vlan_list",
-                context={}
-            )
-            if not self.connection:
-                self.connect()
-            vlan_list  = self.connection.send_command(commands[0])
-            vlan_list = self.parse_vlan_brief(vlan_list)
-            commands = self.template_loader.render(
-                self.device_type,
-                "interface_config",
-                context={}
-            )
-            running_config = self.connection.send_command(commands[0])
-            print("running config", running_config)
-            
-            # Parse the running config to extract interfaces
-            interfaces = self.parse_running_config(running_config) 
-            print("interfaces",  interfaces)
-            return vlan_list , interfaces
-        except Exception as e:
-            print(f"Failed to get device configuration: {str(e)}")
-            raise
-        finally:
-            if self.connection:
-                self.disconnect()
     
     def additionalConfig(self, device):
         """
@@ -394,103 +363,5 @@ class NetworkDevice:
                 self.disconnect()
    
 
-    def parse_vlan_brief( vlan_output):
-        """Parse 'show vlan brief' into structured data"""
-        vlans = []
-        for line in vlan_output.split('\n'):
-            if re.match(r'^\d+\s+\S+', line):  # Lines starting with VLAN ID
-                parts = re.split(r'\s+',  line.strip(), maxsplit=3)  # Split on 2+ spaces
-                if len(parts) >= 3 and parts[2]=='active':
-                    vlans.append({
-                        'id': parts[0],
-                        'name': parts[1],
-                        'status': parts[2],
-                        'ports': parts[3] if len(parts) > 3 else ''
-                    })
-        return vlans
     
-    @staticmethod
-    # def parse_running_config( config_output):
-    #     """Extract interface configurations from running config"""
-    #     interfaces = []
-    #     current_interface = None
-    #     current_config = []
-    #     try: 
-        
-    #         for line in config_output.split('\n'):
-    #             if line.startswith('interface '):
-    #                 if current_interface:
-    #                     interfaces.append({
-    #                         'name': current_interface,
-    #                         'config': '\n'.join(current_config)
-    #                     })
-    #                 current_interface = line[10:].strip()
-    #                 current_config = [line]
-    #             elif current_interface:
-    #                 current_config.append(line)
-            
-    #         # Add the last interface
-    #         if current_interface:
-    #             interfaces.append({
-    #                 'name': current_interface,
-    #                 'config': '\n'.join(current_config)
-    #             })
-            
-    #         return interfaces 
-    #     except Exception as e: 
-    #         print('error', str(e))
-
-    def parse_running_config(config_output):
-        """Extract interface configurations from running config.
-        Stops collecting config for an interface when an empty line is encountered.
-        """
-        interfaces = []
-        current_interface = None
-        current_config = []
-        
-        try:
-            for line in config_output.split('\n'):
-                stripped_line = line.strip()
-                
-                # Case 1: New interface found
-                if line.startswith('interface '):
-                    if current_interface:  # Save the previous interface
-                        interfaces.append({
-                            'name': current_interface,
-                            'configuration': '\n'.join(current_config)
-                        })
-                    current_interface = line[10:].strip()
-                    current_config = [line]  # Reset config for the new interface
-                
-                # Case 2: Empty line marks end of current interface config
-                elif (not stripped_line and current_interface) or  (line.startswith('!') and current_interface  ):
-                    interfaces.append({
-                        'name': current_interface,
-                        'configuration': '\n'.join(current_config)
-                    })
-                    current_interface = None  # Reset to avoid further collection
-                
-                # Case 3: Non-empty line and inside an interface block
-                elif current_interface:
-                    current_config.append(line)
-            
-            # Add the last interface if config wasn't closed by an empty line
-            if current_interface:
-                interfaces.append({
-                    'name': current_interface,
-                    'configuration': '\n'.join(current_config)
-                })
-            print("interfaces", interfaces)
-            return interfaces
-        
-        except Exception as e:
-            print('Error:', str(e))
-            return []
-device_params = {
-        "device_type":  "cisco_ios",
-        "host": "192.168.50.227",
-        "username": "gabino",
-        "password": "gabino",
-        "secret": "gabino"
-    }
-
+    

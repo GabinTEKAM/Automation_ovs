@@ -28,19 +28,15 @@ def profile(request):
 # views.py
 # @login_required
 def register(request):
+    """Handle user registration if user is admin with a custom form.
+     GET: Render the registration form.
+     POST: Validate the submitted form and create a new User on success. Adds a success message
+     and redirects to the users list page.
+     Args:
+        request (HttpRequest): The incoming HTTP request.
+        Returns:
+        HttpResponse: Rendered template response or redirect after successful registration.
     """
-    Handles user registration via a form submission.
-
-    If the request method is POST, validates and saves the user registration form.
-    On successful registration, displays a success message and redirects to the user list page.
-    If the request method is not POST, displays an empty registration form.
-
-    Args:
-        request (HttpRequest): The HTTP request object.
-
-    Returns:
-        HttpResponse: Renders the registration template with the form or redirects to the user list page upon successful registration.
-    """ 
     if request.user.is_authenticated and not request.user.is_staff:
         messages.error(request, "Non hai il permesso di accedere alla pagina di registrazione.")
         return redirect('profile')
@@ -79,6 +75,10 @@ class CustomPasswordChangeView(PasswordChangeView):
     template_name = 'users/password_change.html'  # Your template path
 
     def form_valid(self, form):
+        """Handle a successful password change by notifying the user and continuing.
+
+        Adds a success message and proceeds with the default post-change handling.
+        """
         messages.success(self.request, 'Your password has been successfully changed!')
         return super().form_valid(form)
 
@@ -87,6 +87,10 @@ class CustomPasswordChangeDoneView(PasswordChangeDoneView):
     template_name = 'users/password_change_done.html' 
 
 def  list_users(request):
+    """Render a listing of  users.
+
+    Returns a template rendering containing basic user fields suitable for administration.
+    """
     users = User.objects.filter(is_superuser=False).values('id', 'username', 'email', 'is_staff', "last_name", 'date_joined', 'first_name')
     return render(request, 'users/list_users.html', {'users': users})
 
@@ -96,6 +100,20 @@ def  list_users(request):
 @login_required
 @require_POST
 def delete_user(request, user_id):
+    """Delete a user via POST when requested by a privileged user.
+
+    This endpoint requires the requesting user to be authenticated and to have
+    staff privileges. The view prevents deleting the currently authenticated
+    user. On success or failure a message is added and a redirect to the
+    users list is performed.
+
+    Args:
+        request (HttpRequest): The incoming POST request.
+        user_id (int): ID of the user to delete.
+
+    Returns:
+        HttpResponseRedirect: Redirects to the users list after processing.
+    """
     if not request.user.is_staff:
         messages.error(request, "Non hai i permessi per eliminare utenti.")
         return redirect('profile')
@@ -114,21 +132,12 @@ def delete_user(request, user_id):
 
 @login_required
 def update_user(request, user_id):
-    """
-    Handles updating a user's profile information via a POST request.
+    """Update a specified user's details if the requesting user has permission.
     Args:
-        request (HttpRequest): The HTTP request object.
-        user_id (int): The ID of the user to update.
-    Process:
-        - Retrieves the user by ID.
-        - Updates the user's email, first name, and last name if provided and changed.
-        - If first name or last name is changed, updates the username to "<first_name>.<last_name>" (lowercase).
-        - Saves changes and displays a success message if any updates were made.
-        - If no changes detected, displays an informational message.
-        - Redirects to the 'list_users' view after processing.
-        - Renders the 'users/update_user.html' template for non-POST requests.
+        request (HttpRequest): The incoming request object.
+        user_id (int): ID of the user to update.
     Returns:
-        HttpResponse: Redirects to 'list_users' on POST, or renders the update form on GET.
+        HttpResponse: Renders the user update form or redirects to the users list after processing.
     """
     if not request.user.is_staff:
         messages.error(request, "Non hai i permessi per modificare utenti.")
@@ -177,19 +186,18 @@ def update_user(request, user_id):
     return render(request, 'users/update_user.html')
 
 def delete_user(request, user_id):
-    """
-    Deletes a user specified by user_id if the request method is POST and the user is not the current user.
+    """Delete a specified user if the requesting user has permission.
+
+    Notes:
+        - The view prevents a user from deleting themself.
+        - The view expects a POST request to perform the deletion; otherwise it does nothing.
 
     Args:
-        request (HttpRequest): The HTTP request object.
-        user_id (int): The ID of the user to be deleted.
+        request (HttpRequest): The incoming request object.
+        user_id (int): ID of the user to delete.
 
     Returns:
-        HttpResponseRedirect: Redirects to the 'list_users' view after attempting deletion.
-
-    Side Effects:
-        - Deletes the specified user from the database if conditions are met.
-        - Adds a success or error message to the request.
+        HttpResponseRedirect: Redirects back to the users list after processing.
     """
     user = get_object_or_404(User, id=user_id)
     if request.method == 'POST':

@@ -415,6 +415,18 @@ class InterfaceCSVImportView(View):
     """
     
     def post(self, request):
+        """Handle CSV import POST: validate and return interface validation results.
+
+        Expects a file upload under 'csv_file' and a 'device_id' POST field. Parses rows,
+        normalizes interface names and modes, validates VLANs against the device, and
+        returns a JSON summary with per-row validation details.
+
+        Args:
+            request (HttpRequest): Django request containing FILES and POST data.
+
+        Returns:
+            JsonResponse: JSON object with 'status', 'results' and 'stats'.
+        """
         try:
             device_id = request.POST.get('device_id')
             if not device_id:
@@ -576,6 +588,18 @@ class InterfaceDiscoveryView(View):
     """
     
     def get(self, request):
+        """Discover interfaces for a device and persist them.
+
+        Query params:
+            device_id (str): ID of the device to discover.
+
+        Behavior:
+            - For SSH devices, uses `collect_interfaces` to retrieve and store interfaces.
+            - For OpenFlow devices, queries ODL for datapath/interfaces and creates Interfacce records.
+
+        Returns:
+            JsonResponse or HttpResponseRedirect: Error responses are JSON; on success redirects to the interface manager.
+        """
         device_id = request.GET.get('device_id')
         if not device_id:
             return JsonResponse({'status': 'error', 'message': 'Device ID required'}, status=400)
@@ -659,6 +683,10 @@ class IsolationHistoryView(TemplateView):
     template_name = 'Devices/isolation_history.html'
     
     def get_context_data(self, **kwargs):
+        """Build context for the isolation history template.
+
+        Returns context containing grouped isolation history records by device and counts for presentation.
+        """
         context = super().get_context_data(**kwargs)
         
         # Get isolation history records that have been reinitialized (completed cycles)

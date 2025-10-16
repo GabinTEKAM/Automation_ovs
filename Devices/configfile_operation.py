@@ -6,7 +6,7 @@ from django.contrib import messages
 from django.utils.decorators import method_decorator
 from django.contrib.auth.decorators import login_required
 import requests
-from Devices.flows_utils import delete_flow, flow_from_file
+from Devices.flows_utils import  delete_flow_robust, flow_from_file
 from Devices.forms import ConfigFileUploadForm
 from Devices.models import Apparato, Configfile
 from Devices.Devices_connect import NetworkDevice
@@ -45,12 +45,25 @@ class ConfigFileUploadView(View):
     template_name = 'Devices/upload_configfile.html'
 
     def get_device(self):
+        """Retrieve the selected device from URL kwargs or GET params.
+
+        Returns:
+            Apparato or None: Selected device instance or None when not provided.
+        """
         device_id = self.kwargs.get('device_id') or self.request.GET.get('device')
         if device_id:
             return Apparato.objects.filter(id=device_id).first()
         return None
 
     def get(self, request, *args, **kwargs):
+        """Render the configuration file upload form.
+
+        Args:
+            request (HttpRequest): Incoming GET request.
+
+        Returns:
+            HttpResponse: Rendered upload form template with device context.
+        """
         selected_device = self.get_device()
         form = ConfigFileUploadForm()
         context = {
@@ -62,6 +75,18 @@ class ConfigFileUploadView(View):
         return render(request, self.template_name, context)
 
     def post(self, request, *args, **kwargs):
+        """Handle uploaded configuration file and apply it to the selected device.
+
+        Supports both SSH and OpenFlow devices. For SSH devices, the uploaded file
+        is applied via Netmiko. For OpenFlow devices, the uploaded JSON file is
+        parsed and flows are pushed to the controller.
+
+        Args:
+            request (HttpRequest): Incoming POST with form data and files.
+
+        Returns:
+            HttpResponse or JsonResponse: Redirect or JSON response depending on request type.
+        """
         selected_device = self.get_device()
         form = ConfigFileUploadForm(request.POST, request.FILES)
         is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest' 
@@ -177,6 +202,15 @@ class ConfigFileUploadView(View):
         return self.render_form(request, form)
 
     def render_form(self, request, form):
+        """Render helper used when returning the upload form with context.
+
+        Args:
+            request (HttpRequest): Incoming request.
+            form (Form): The form instance to render.
+
+        Returns:
+            HttpResponse: Rendered template with the provided form and device context.
+        """
         selected_device = self.get_device()
         context = {
             'form': form,
@@ -192,7 +226,7 @@ def delete_flow_from_file(device):
     Deletes flows associated with the given device from its configuration file.
 
     This function retrieves the configuration file for the specified device, parses its JSON content,
-    and attempts to delete each flow listed in the file by calling the `delete_flow` function.
+    and attempts to delete each flow listed in the file by calling the `delete_flow_robust` function.
     The function handles HTTP request errors and reports the status of each flow deletion.
     After processing, it returns a JsonResponse indicating success or failure.
 
@@ -215,7 +249,7 @@ def delete_flow_from_file(device):
             flow_id = flow.get('id')
             if flow_id:
                 try:
-                    response = delete_flow(node_id, flow.get('table_id', 0), flow_id) 
+                    response = delete_flow_robust(node_id, flow.get('table_id', 0), flow_id) 
                     if response.status_code in [200, 204]:
                         print(f"Flow {flow_id} deleted successfully from device {node_id}.")
                     else:

@@ -5,7 +5,21 @@ from .Devices_connect import NetworkDevice
 from .flows_utils import  *
 
 def process_ssh_devices(request):
-    """Process all SSH devices while maintaining state"""
+    """
+        Process all SSH devices while maintaining state
+        Args:        request (HttpRequest): The incoming request with session data.
+        Returns:        None
+        Modifies:        request.session['processing_state'] to track progress.
+        Side Effects:        Connects to devices, creates VLANs, collects interfaces.
+        Note:        This function assumes that the session has been initialized with a 'processing_state' dictionary containing:
+                {
+                    'ssh': {
+                        'pending': [list of device IDs to process],
+                        'completed': [],
+                        'failed': []
+                    }
+                }   
+    """
     while True:
         with transaction.atomic():
             # Get current state atomically
@@ -52,7 +66,17 @@ def process_ssh_devices(request):
                 })
 
 def process_openflow_devices(request):
-    """Process all OpenFlow devices while maintaining state"""
+    """
+        Process all OpenFlow devices while maintaining state
+        Args:
+            request (HttpRequest): The incoming request with session data.
+        Returns:
+            None
+        Modifies:
+            request.session['processing_state'] to track progress.
+        Side Effects:
+            Connects to OpenFlow controller, retrieves device info, collects interfaces.
+    """
     with transaction.atomic():
         state = request.session['processing_state']
         of_state = state['openflow']
@@ -73,7 +97,6 @@ def process_openflow_devices(request):
                     if  device_params: 
                         device_dpid= device_params['datapath_id']
                         interfaces = device_params["Interfaces"]
-                        print(f"Processing device {device_id} with DPID {device_dpid} and interfaces {interfaces}")
                         # Clear existing interfaces first?  
                         Interfacce.objects.filter(device=device).delete() 
                         # Create new interfaces
@@ -87,26 +110,13 @@ def process_openflow_devices(request):
                             'id': device_id,
                             'interfaces': len(interfaces)
                         }) 
-                        # Add isolation VLAN flow
-                        # node_id = find_node_by_ip( device.ip_address)
-                        # print(f"Node ID for {device.ip_address}: {node_id}")
-                        # if node_id:
-                        #     iso = add_isolation_vlan(node_id) 
-                        #     print(f"Isolation VLAN added for node {node_id}: {iso}")
-                        #     # Add default flow if needed
-                        #     iso = add_default_flow(node_id) 
-                        #     print(f"Default flow added for node {node_id}: {iso}")
-                            # fw = add_forwarding_vlan_flow(node_id)
-                            # print(f"Forwarding flow added for node {node_id}: {fw}")
                     else:
-                        print(f"No matching datapath for device {device_id} with IP {device.ip_address}")
                         of_state['failed'].append({
                             'id': device_id,
                             'error': "No matching datapath in ODL"
                         })
                     
                 except Exception as e:
-                    print(f"Error processing device {device_id}: {str(e)}")
                     of_state['failed'].append({
                         'id': device_id,
                         'error': str(e)
@@ -123,27 +133,21 @@ def process_openflow_devices(request):
             of_state['pending'] = []
             request.session.modified = True
 
-def generate_final_report(request, state):
-    """Generate summary messages from the processing state"""
-    ssh_success = len(state['ssh']['completed'])
-    ssh_failed = len(state['ssh']['failed'])
-    of_success = len(state['openflow']['completed'])
-    of_failed = len(state['openflow']['failed'])
-    
-    if ssh_success or of_success:
-        messages.success(request, 
-            f"""Successfully processed:
-            - SSH: {ssh_success} devices ({sum(d['interfaces'] for d in state['ssh']['completed'])} interfaces)
-            - OpenFlow: {of_success} devices ({sum(d['interfaces'] for d in state['openflow']['completed'])} interfaces)""")
-    
-    if ssh_failed or of_failed:
-        messages.error(request,
-            f"""Failed to process:
-            - SSH: {ssh_failed} devices 
-            - OpenFlow: {of_failed} devices""")
-    
-def collect_interfaces(request, device):
-    """Handles interface collection for a single device"""
+def collect_interfaces(device):
+    """
+        Handles interface collection for a single device
+        Args:
+            device (Apparato): The device instance to collect interfaces from.
+        Returns:
+            tuple: (success: bool, result: int or str)
+                On success, returns (True, number_of_interfaces_collected).
+                On failure, returns (False, error_message).
+        Side Effects:
+            Connects to the device via SSH, retrieves interface list, updates database.
+        Note:        Existing interfaces for the device are cleared before adding new ones. 
+                     assuming the device is reachable and credentials are correct.
+
+    """
     try:
 
         device_params = {
@@ -162,7 +166,6 @@ def collect_interfaces(request, device):
         
         # Clear existing interfaces first to prevent duplicates
         deleted_count = Interfacce.objects.filter(device=device).delete()[0]
-        print(f"Cleared {deleted_count} existing interfaces for device {device.device_name}")
         
         # Create new interfaces (use get_or_create to prevent duplicates)
         created_interfaces = []
@@ -177,10 +180,8 @@ def collect_interfaces(request, device):
             else:
                 print(f"Interface {name} already exists, skipping...")
         
-        print(f"Created {len(created_interfaces)} new interfaces for device {device.device_name}")
         return True, len(created_interfaces)
     except Exception as e:
-        print(f"Interface collection failed for {device}: {str(e)}")
         return False, str(e)
     
     

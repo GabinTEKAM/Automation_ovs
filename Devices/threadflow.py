@@ -3,21 +3,21 @@ from typing import List, Dict
 from .flows_utils import access_interface_vlan,  trunk_interface_vlan
 
 def configure_vlan_interfaces_parallel(node_id: str, interface_configs: List[Dict]) -> Dict:
-    """
-    Configure multiple interfaces (both access and trunk) for VLANs in parallel
-    
+    """Configure multiple interfaces (both access and trunk) for VLANs in
+    parallel.
+
     interface_configs: List of dicts with format:
     [
         {
-            "name": "eth1", 
-            "mode": "access", 
-            "vlan_id": 100, 
+            "name": "eth1",
+            "mode": "access",
+            "vlan_id": 100,
             "allowed_interfaces": ["eth2", "eth3"]  # REQUIRED - explicitly specify target interfaces
         },
         {
-            "name": "eth2", 
-            "mode": "trunk", 
-            "vlan_id": 100, 
+            "name": "eth2",
+            "mode": "trunk",
+            "vlan_id": 100,
             "allowed_interfaces": ["eth1", "eth3"]  # REQUIRED - explicitly specify target interfaces
         }
     ]
@@ -81,8 +81,8 @@ def configure_vlan_interfaces_parallel(node_id: str, interface_configs: List[Dic
     return results 
 
 def configure_vlan_access_ports_parallel(node_id: str, access_ports: List[Dict], trunk_ports: List[str]=[]) -> Dict:
-    """
-    Configure multiple access ports for a VLAN in parallel
+    """Configure multiple access ports for a VLAN in parallel.
+
     access_ports: List of dicts [{"name": "eth1", "vlan_id": 100, "allowed_interfaces": ["eth2", "eth3"]}, ...]
     Note: allowed_interfaces is REQUIRED - you must explicitly specify where packets should be forwarded
     """
@@ -138,8 +138,8 @@ def configure_vlan_access_ports_parallel(node_id: str, access_ports: List[Dict],
     return results
 
 def configure_vlan_trunk_ports_parallel(node_id: str, trunk_ports: List[Dict]) -> Dict:
-    """
-    Configure multiple trunk ports for a VLAN in parallel
+    """Configure multiple trunk ports for a VLAN in parallel.
+
     trunk_ports: List of dicts [{"name": "eth2", "vlan_id": 100, "allowed_interfaces": ["eth1", "eth3"]}, ...]
     Note: allowed_interfaces is REQUIRED - you must explicitly specify where packets should be forwarded
     """

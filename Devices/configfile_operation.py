@@ -14,8 +14,8 @@ from django.http import JsonResponse
 
 @method_decorator(login_required, name='dispatch')
 class ConfigFileUploadView(View):
-    """
-    View for handling configuration file uploads for network devices.
+    """View for handling configuration file uploads for network devices.
+
     This view supports both GET and POST requests:
     - GET: Renders the configuration file upload form, optionally pre-selecting a device.
     - POST: Handles the upload and processing of configuration files for devices using either SSH or OpenFlow protocols.
@@ -75,7 +75,8 @@ class ConfigFileUploadView(View):
         return render(request, self.template_name, context)
 
     def post(self, request, *args, **kwargs):
-        """Handle uploaded configuration file and apply it to the selected device.
+        """Handle uploaded configuration file and apply it to the selected
+        device.
 
         Supports both SSH and OpenFlow devices. For SSH devices, the uploaded file
         is applied via Netmiko. For OpenFlow devices, the uploaded JSON file is
@@ -222,8 +223,8 @@ class ConfigFileUploadView(View):
 
 # delete flow  from  file 
 def delete_flow_from_file(device):
-    """
-    Deletes flows associated with the given device from its configuration file.
+    """Deletes flows associated with the given device from its configuration
+    file.
 
     This function retrieves the configuration file for the specified device, parses its JSON content,
     and attempts to delete each flow listed in the file by calling the `delete_flow_robust` function.

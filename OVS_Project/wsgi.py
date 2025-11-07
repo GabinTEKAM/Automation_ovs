@@ -1,5 +1,4 @@
-"""
-WSGI config for OVS_Project project.
+"""WSGI config for OVS_Project project.
 
 It exposes the WSGI callable as a module-level variable named ``application``.
 

@@ -60,7 +60,8 @@ class DeviceRegistrationView(View):
     def dispatch(self, *args, **kwargs):
         """Override dispatch to exempt CSRF for specific POST handling.
 
-        This view intentionally exempts CSRF to allow session-driven background processing.
+        This view intentionally exempts CSRF to allow session-driven
+        background processing.
         """
         return super().dispatch(*args, **kwargs)
 
@@ -150,7 +151,8 @@ class DeviceUpdateView(UpdateView):
         return kwargs
 
     def form_valid(self, form):
-        """Handle a valid update form by encrypting passwords and saving the device.
+        """Handle a valid update form by encrypting passwords and saving the
+        device.
 
         The method enforces protection of protocol and device_type when the device has interfaces,
         and encrypts any provided SSH/enable passwords before saving.
@@ -177,23 +179,23 @@ class DeviceUpdateView(UpdateView):
 @method_decorator(login_required, name='dispatch')
 
 class DeviceCSVImportView(View):
-    """
-        DeviceCSVImportView handles CSV file uploads for device import.
-        POST:
-            - Expects a file upload with key 'csv_file' containing device data in CSV format.
-            - Validates that the file contains at least a header and one data row.
-            - Parses the CSV and extracts device information fields:
-                - device_name
-                - ip_address
-                - device_type
-                - protocol (defaults to 'SSH' if missing)
-                - ssh_username
-                - ssh_password
-                - enable_password
-            - Returns a JSON response with the parsed devices on success.
-            - Returns error messages in JSON format for invalid files or exceptions.
-        Decorators:
-            - Requires user authentication (login_required).
+    """DeviceCSVImportView handles CSV file uploads for device import.
+
+    POST:
+        - Expects a file upload with key 'csv_file' containing device data in CSV format.
+        - Validates that the file contains at least a header and one data row.
+        - Parses the CSV and extracts device information fields:
+            - device_name
+            - ip_address
+            - device_type
+            - protocol (defaults to 'SSH' if missing)
+            - ssh_username
+            - ssh_password
+            - enable_password
+        - Returns a JSON response with the parsed devices on success.
+        - Returns error messages in JSON format for invalid files or exceptions.
+    Decorators:
+        - Requires user authentication (login_required).
     """
     def post(self, request, *args, **kwargs):
         """Handle CSV upload and parse devices from the uploaded file.
@@ -245,8 +247,7 @@ class DeviceCSVImportView(View):
 
 @method_decorator(login_required, name='dispatch')
 class DeviceListView(TemplateView):
-    """
-    Displays the main interface configuration dashboard for devices.
+    """Displays the main interface configuration dashboard for devices.
 
     Attributes:
         template_name (str): The template used to render the device list view.
@@ -374,8 +375,8 @@ class DeviceDeleteView(DeleteView):
 
 @method_decorator(login_required, name='dispatch')
 class DeviceStatusBatchView(View):
-    """
-    View to retrieve the status of one or multiple network devices.
+    """View to retrieve the status of one or multiple network devices.
+
     Methods
     -------
     get(request, device_id=None, **kwargs):
@@ -493,8 +494,8 @@ class DeviceStatusBatchView(View):
 
 @method_decorator(login_required, name='dispatch')
 class DeviceListInventoryView(DeviceListView):
-    """
-    View for displaying a list of devices with their inventory details.
+    """View for displaying a list of devices with their inventory details.
+
     Attributes:
         template_name (str): The template used to render the device inventory view.
     Methods:
@@ -579,8 +580,9 @@ class DeviceConfigCli(View):
         
 @method_decorator(login_required, name='dispatch')
 class DeviceConfigDisplay(View):
-    """
-    View for displaying device configurations excluding devices using the 'OpenFlow' protocol.
+    """View for displaying device configurations excluding devices using the
+    'OpenFlow' protocol.
+
     Attributes:
         template_name (str): The path to the template used for rendering the device configuration page.
     Methods:

@@ -15,8 +15,8 @@ from Devices.models import *
 
 @method_decorator(login_required, name='dispatch')
 class InterfaceIsolatedView(View):
-    """
-    View for managing isolated network interfaces.
+    """View for managing isolated network interfaces.
+
     This view provides a dashboard to display all isolated interfaces and allows users to remove isolation from a selected interface.
     Methods:
         get(request):
@@ -24,15 +24,16 @@ class InterfaceIsolatedView(View):
         post(request):
             Removes isolation from a specified interface. Depending on the device protocol (SSH or other), it connects to the device and applies the necessary configuration to reassign the interface to its VLAN, then updates the interface status in the database.
     """
-    """Main interface configuration dashboard"""
+    """Main interface configuration dashboard."""
     template_name = 'Devices/interfaces_isolated2.html'
     
     def get(self, request):
         """Render a dashboard listing all currently isolated interfaces.
 
-        The view collects interfaces marked as isolated and includes their
-        current isolation timestamp from the associated Isolation_History record.
-        Returns a rendered HTML page with the list.
+        The view collects interfaces marked as isolated and includes
+        their current isolation timestamp from the associated
+        Isolation_History record. Returns a rendered HTML page with the
+        list.
         """
         # Get isolated interfaces with their current isolation date from the history
         interfaces = Interfacce.objects.filter(is_isolated=True).select_related('device', 'current_isolation').values(
@@ -56,10 +57,11 @@ class InterfaceIsolatedView(View):
     def  post(self, request): 
         """Remove isolation from a selected interface.
 
-        The request body must contain JSON with key 'interface_id'. Depending on the device
-        protocol, the method will either connect via SSH to reassign the VLAN or use OpenFlow
-        utilities to remove the isolation flow. The interface database record is updated on success.
-        Returns a JsonResponse indicating success or failure.
+        The request body must contain JSON with key 'interface_id'.
+        Depending on the device protocol, the method will either connect
+        via SSH to reassign the VLAN or use OpenFlow utilities to remove
+        the isolation flow. The interface database record is updated on
+        success. Returns a JsonResponse indicating success or failure.
         """
         try: 
             interface_id  = json.loads(request.body)["interface_id"]
@@ -154,8 +156,8 @@ class InterfaceIsolatedView(View):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def interface_isolation(request):
-    """
-    Isolates a network interface on a device by assigning it to a security VLAN.
+    """Isolates a network interface on a device by assigning it to a security
+    VLAN.
 
     This function retrieves the target device and interface from the request data,
     processes the interface name, and assigns the interface to a VLAN designated for security.
@@ -177,7 +179,8 @@ def interface_isolation(request):
     Raises:
         Exception: If device or VLAN lookup fails, or if isolation operation encounters an error.
     """
-    """API endpoint to isolate a network interface by assigning it to the security VLAN.
+    """API endpoint to isolate a network interface by assigning it to the
+    security VLAN.
 
     Expects `ip_address` and `interface_name` in the request data. Uses SSH or OpenFlow
     depending on the device protocol. Returns a DRF Response with details about the isolation result.

@@ -1,0 +1,50 @@
+\babel@toc {english}{}\relax 
+\contentsline {chapter}{\numberline {1}Contents}{3}{chapter.1}%
+\contentsline {section}{\numberline {1.1}Devices}{3}{section.1.1}%
+\contentsline {subsection}{\numberline {1.1.1}Devices package}{3}{subsection.1.1.1}%
+\contentsline {subsubsection}{Subpackages}{3}{subsubsection*.3}%
+\contentsline {subsubsection}{Submodules}{3}{subsubsection*.4}%
+\contentsline {subsubsection}{Devices.Devices\_connect module}{3}{subsubsection*.5}%
+\contentsline {subsubsection}{Devices.admin module}{6}{subsubsection*.36}%
+\contentsline {subsubsection}{Devices.apps module}{9}{subsubsection*.94}%
+\contentsline {subsubsection}{Devices.configfile\_operation module}{9}{subsubsection*.101}%
+\contentsline {paragraph}{Attributes:}{9}{paragraph*.103}%
+\contentsline {paragraph}{Context Variables:}{9}{paragraph*.104}%
+\contentsline {paragraph}{Error Handling:}{9}{paragraph*.105}%
+\contentsline {subsubsection}{Devices.device\_operation module}{10}{subsubsection*.116}%
+\contentsline {paragraph}{Methods}{15}{paragraph*.175}%
+\contentsline {subsubsection}{Devices.device\_registrations\_utils module}{17}{subsubsection*.196}%
+\contentsline {subsubsection}{Devices.efficient\_openflow\_management module}{18}{subsubsection*.200}%
+\contentsline {subsubsection}{Devices.flows\_utils module}{19}{subsubsection*.205}%
+\contentsline {subsubsection}{Devices.forms module}{21}{subsubsection*.224}%
+\contentsline {subsubsection}{Devices.interface\_isolation module}{25}{subsubsection*.310}%
+\contentsline {subsubsection}{Devices.interface\_operation module}{27}{subsubsection*.321}%
+\contentsline {paragraph}{Methods}{27}{paragraph*.323}%
+\contentsline {paragraph}{Methods}{27}{paragraph*.332}%
+\contentsline {paragraph}{Returns}{27}{paragraph*.333}%
+\contentsline {subsubsection}{Devices.models module}{30}{subsubsection*.363}%
+\contentsline {subsubsection}{Devices.openflow\_vlan\_management module}{40}{subsubsection*.496}%
+\contentsline {subsubsection}{Devices.tests module}{40}{subsubsection*.500}%
+\contentsline {subsubsection}{Devices.threadflow module}{40}{subsubsection*.501}%
+\contentsline {subsubsection}{Devices.urls module}{41}{subsubsection*.505}%
+\contentsline {subsubsection}{Devices.views module}{41}{subsubsection*.506}%
+\contentsline {subsubsection}{Devices.vlan\_operation module}{41}{subsubsection*.507}%
+\contentsline {subsubsection}{Module contents}{44}{subsubsection*.558}%
+\contentsline {section}{\numberline {1.2}users}{44}{section.1.2}%
+\contentsline {subsection}{\numberline {1.2.1}users package}{44}{subsection.1.2.1}%
+\contentsline {subsubsection}{Subpackages}{44}{subsubsection*.559}%
+\contentsline {subsubsection}{Submodules}{44}{subsubsection*.560}%
+\contentsline {subsubsection}{users.forms module}{44}{subsubsection*.561}%
+\contentsline {subsubsection}{users.views module}{46}{subsubsection*.580}%
+\contentsline {subsubsection}{Module contents}{47}{subsubsection*.602}%
+\contentsline {section}{\numberline {1.3}OVS\_Project}{47}{section.1.3}%
+\contentsline {subsection}{\numberline {1.3.1}OVS\_Project package}{47}{subsection.1.3.1}%
+\contentsline {subsubsection}{Submodules}{47}{subsubsection*.603}%
+\contentsline {subsubsection}{OVS\_Project.asgi module}{47}{subsubsection*.604}%
+\contentsline {subsubsection}{OVS\_Project.settings module}{48}{subsubsection*.605}%
+\contentsline {subsubsection}{OVS\_Project.urls module}{48}{subsubsection*.606}%
+\contentsline {subsubsection}{OVS\_Project.views module}{48}{subsubsection*.607}%
+\contentsline {subsubsection}{OVS\_Project.wsgi module}{48}{subsubsection*.609}%
+\contentsline {subsubsection}{Module contents}{48}{subsubsection*.610}%
+\contentsline {chapter}{Python Module Index}{49}{section*.611}%
+\contentsline {chapter}{Index}{51}{section*.612}%

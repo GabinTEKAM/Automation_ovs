@@ -10,8 +10,7 @@ from django.views.decorators.http import require_POST
 
 @login_required
 def profile(request):
-    """
-    Renders the user's profile page.
+    """Renders the user's profile page.
 
     Args:
         request (HttpRequest): The HTTP request object containing user information.
@@ -29,13 +28,14 @@ def profile(request):
 # @login_required
 def register(request):
     """Handle user registration if user is admin with a custom form.
-     GET: Render the registration form.
-     POST: Validate the submitted form and create a new User on success. Adds a success message
-     and redirects to the users list page.
-     Args:
-        request (HttpRequest): The incoming HTTP request.
-        Returns:
-        HttpResponse: Rendered template response or redirect after successful registration.
+
+    GET: Render the registration form.
+    POST: Validate the submitted form and create a new User on success. Adds a success message
+    and redirects to the users list page.
+    Args:
+       request (HttpRequest): The incoming HTTP request.
+       Returns:
+       HttpResponse: Rendered template response or redirect after successful registration.
     """
     if request.user.is_authenticated and not request.user.is_staff:
         messages.error(request, "Non hai il permesso di accedere alla pagina di registrazione.")
@@ -57,8 +57,8 @@ def register(request):
 
  
 class CustomPasswordChangeView(PasswordChangeView):
-    """
-    Custom view for handling user password changes.
+    """Custom view for handling user password changes.
+
     This view extends Django's PasswordChangeView to provide a custom form,
     template, and success message upon successful password change.
     Attributes:
@@ -75,9 +75,11 @@ class CustomPasswordChangeView(PasswordChangeView):
     template_name = 'users/password_change.html'  # Your template path
 
     def form_valid(self, form):
-        """Handle a successful password change by notifying the user and continuing.
+        """Handle a successful password change by notifying the user and
+        continuing.
 
-        Adds a success message and proceeds with the default post-change handling.
+        Adds a success message and proceeds with the default post-change
+        handling.
         """
         messages.success(self.request, 'Your password has been successfully changed!')
         return super().form_valid(form)
@@ -89,7 +91,8 @@ class CustomPasswordChangeDoneView(PasswordChangeDoneView):
 def  list_users(request):
     """Render a listing of  users.
 
-    Returns a template rendering containing basic user fields suitable for administration.
+    Returns a template rendering containing basic user fields suitable
+    for administration.
     """
     users = User.objects.filter(is_superuser=False).values('id', 'username', 'email', 'is_staff', "last_name", 'date_joined', 'first_name')
     return render(request, 'users/list_users.html', {'users': users})
@@ -133,6 +136,7 @@ def delete_user(request, user_id):
 @login_required
 def update_user(request, user_id):
     """Update a specified user's details if the requesting user has permission.
+
     Args:
         request (HttpRequest): The incoming request object.
         user_id (int): ID of the user to update.
@@ -209,8 +213,8 @@ def delete_user(request, user_id):
         return redirect('list_users') 
     
 def update_my_profile(request):
-    """
-    Handles the update of the authenticated user's profile information.
+    """Handles the update of the authenticated user's profile information.
+
     If the request method is POST, retrieves the updated email, first name, and last name from the request.
     Updates the user's email, first name, last name, and username (constructed from first and last name)
     if any changes are detected. Saves the user object and displays a success message if changes were made,

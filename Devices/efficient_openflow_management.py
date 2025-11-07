@@ -1,7 +1,5 @@
-"""
-Efficient OpenFlow Interface Management
-Provides targeted flow operations instead of global cleanup
-"""
+"""Efficient OpenFlow Interface Management Provides targeted flow operations
+instead of global cleanup."""
 
 from typing import List, Dict
 from .flows_utils import delete_interface_flows
@@ -9,13 +7,13 @@ from .models import Interfacce, Apparato
 
 
 def batch_reset_interfaces_openflow(device: Apparato, interface_names: List[str]) -> Dict:
-    """
-    Efficiently reset multiple interfaces by deleting only their specific flows
-    
+    """Efficiently reset multiple interfaces by deleting only their specific
+    flows.
+
     Args:
         device: OpenFlow device
         interface_names: List of interface names to reset
-    
+
     Returns:
         Dict with success/failure counts and details
     """
@@ -80,15 +78,14 @@ def batch_reset_interfaces_openflow(device: Apparato, interface_names: List[str]
 
 def modify_interface_vlan_openflow(device: Apparato, interface_name: str, 
                                   old_config: Dict, new_config: Dict) -> bool:
-    """
-    Efficiently modify an interface's VLAN configuration
-    
+    """Efficiently modify an interface's VLAN configuration.
+
     Args:
         device: OpenFlow device
         interface_name: Interface to modify
         old_config: Current configuration dict
         new_config: New configuration dict
-    
+
     Returns:
         bool: Success status
     """
@@ -114,13 +111,12 @@ def modify_interface_vlan_openflow(device: Apparato, interface_name: str,
 
 
 def get_interface_flow_ids(interface_name: str, interface_config: Dict) -> List[str]:
-    """
-    Get all expected flow IDs for an interface based on its configuration
-    
+    """Get all expected flow IDs for an interface based on its configuration.
+
     Args:
         interface_name: Name of the interface
         interface_config: Configuration dict with mode, vlan_id, allowed_vlans
-    
+
     Returns:
         List of flow IDs that should exist for this interface
     """
@@ -147,13 +143,13 @@ def get_interface_flow_ids(interface_name: str, interface_config: Dict) -> List[
 
 
 def verify_interface_flows(device: Apparato, interface_name: str) -> Dict:
-    """
-    Verify that flows exist for an interface based on its database configuration
-    
+    """Verify that flows exist for an interface based on its database
+    configuration.
+
     Args:
         device: OpenFlow device
         interface_name: Interface to verify
-    
+
     Returns:
         Dict with verification results
     """

@@ -1,7 +1,5 @@
-"""
-OpenFlow VLAN Management Functions
-Handles VLAN modification and deletion for OpenFlow devices
-"""
+"""OpenFlow VLAN Management Functions Handles VLAN modification and deletion
+for OpenFlow devices."""
 
 from typing import List, Dict, Optional
 from .flows_utils import (
@@ -15,9 +13,8 @@ from .models import VLAN, Interfacce, Apparato
 
 
 def modify_vlan_openflow(device: Apparato, old_vlan_number: int, new_vlan_number: int, access_interfaces: List = None, trunk_interfaces: List = None) -> bool:
-    """
-    Modify a VLAN on an OpenFlow device by updating all related flows
-    
+    """Modify a VLAN on an OpenFlow device by updating all related flows.
+
     Args:
         device: The OpenFlow device
         old_vlan_number: Current VLAN number
@@ -25,7 +22,7 @@ def modify_vlan_openflow(device: Apparato, old_vlan_number: int, new_vlan_number
         new_vlan_description: New VLAN description
         access_interfaces: List of access interfaces using this VLAN (optional)
         trunk_interfaces: List of trunk interfaces using this VLAN (optional)
-    
+
     Returns:
         bool: Success status
     """
@@ -77,13 +74,12 @@ def modify_vlan_openflow(device: Apparato, old_vlan_number: int, new_vlan_number
 
 
 def delete_vlan_openflow(device: Apparato, vlan_number: int) -> bool:
-    """
-    Delete a VLAN from an OpenFlow device and handle interface reassignment
-    
+    """Delete a VLAN from an OpenFlow device and handle interface reassignment.
+
     Args:
         device: The OpenFlow device
         vlan_number: VLAN number to delete
-    
+
     Returns:
         bool: Success status
     """
@@ -171,7 +167,7 @@ def delete_vlan_openflow(device: Apparato, vlan_number: int) -> bool:
 
 
 def _delete_vlan_flows(node_id: str, vlan_number: int, access_interfaces: List, trunk_interfaces: List) -> None:
-    """Delete all flows related to a specific VLAN using targeted deletion"""
+    """Delete all flows related to a specific VLAN using targeted deletion."""
     
     # Delete access interface flows (2 flows per interface) - only VLAN flows
     for interface in access_interfaces:
@@ -194,7 +190,7 @@ def _delete_vlan_flows(node_id: str, vlan_number: int, access_interfaces: List, 
 
 
 def _create_vlan_flows(node_id: str, vlan_number: int, access_interfaces: List, trunk_interfaces: List, device: Apparato) -> None:
-    """Create flows for a VLAN with updated number"""
+    """Create flows for a VLAN with updated number."""
     
     # Build interface mapping for forwarding decisions
     all_vlan_interfaces = []
@@ -225,7 +221,8 @@ def _create_vlan_flows(node_id: str, vlan_number: int, access_interfaces: List, 
 
 
 def _reconfigure_remaining_trunk_interfaces(node_id: str, trunk_interfaces: List, device: Apparato) -> None:
-    """Reconfigure trunk interfaces that still have remaining VLANs after deletion"""
+    """Reconfigure trunk interfaces that still have remaining VLANs after
+    deletion."""
     
     for interface in trunk_interfaces:
         interface_name = interface.interface_name
@@ -268,15 +265,14 @@ def _reconfigure_remaining_trunk_interfaces(node_id: str, trunk_interfaces: List
 
 
 def reset_interface_openflow(device: Apparato, interface_name: str, current_interface_data: dict = None) -> bool:
-    """
-    Reset an interface on OpenFlow device (remove all VLAN flows)
-    This is called when mode=None and vlan=None
-    
+    """Reset an interface on OpenFlow device (remove all VLAN flows) This is
+    called when mode=None and vlan=None.
+
     Args:
         device: The OpenFlow device
         interface_name: Interface to reset
         current_interface_data: Current interface configuration (if available)
-    
+
     Returns:
         bool: Success status
     """

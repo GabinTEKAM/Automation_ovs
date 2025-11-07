@@ -1,0 +1,7 @@
+This is makeindex, version 2.16 [MiKTeX 24.1].
+Scanning style file ./python.ist.......done (7 attributes redefined, 0 ignored).
+Scanning input file ovs_project.idx....done (624 entries accepted, 0 rejected).
+Sorting entries........done (6476 comparisons).
+Generating output file ovs_project.ind....done (1072 lines written, 0 warnings).
+Output written in ovs_project.ind.
+Transcript written in ovs_project.ilg.

@@ -65,7 +65,8 @@ class Apparato(models.Model):
 
     class ActiveManager(models.Manager):
         def get_queryset(self):
-            """Return a queryset limited to non-deleted (active) Apparato instances.
+            """Return a queryset limited to non-deleted (active) Apparato
+            instances.
 
             Returns:
                 QuerySet: Filtered queryset where is_deleted=False.
@@ -148,7 +149,8 @@ class Apparato(models.Model):
 
     @decrypted_enable_password.setter
     def decrypted_enable_password(self, value):
-        """Set the enable password by encrypting the provided plaintext value."""
+        """Set the enable password by encrypting the provided plaintext
+        value."""
         self.enable_password = self._encrypt(value)
 
     def clean(self):
@@ -179,8 +181,8 @@ class Apparato(models.Model):
 
     @property
     def config_complete(self) -> bool:
-        """
-        Read-only property to check if device configuration is complete.
+        """Read-only property to check if device configuration is complete.
+
         A device is considered configured if:
         1. It has at least one VLAN
         2. At least one VLAN is assigned to an interface
@@ -199,8 +201,8 @@ class Apparato(models.Model):
     
     @staticmethod
     def with_configuration_state():
-        """
-        Annotate each device with a 'configuration_state' string:
+        """Annotate each device with a 'configuration_state' string:
+
         - 'No interfaces discovered'
         - 'Not configured'
         - 'Configured'
@@ -256,8 +258,9 @@ class Apparato(models.Model):
             )
         )
 class VLAN(models.Model):
-    """
-    Represents a VLAN (Virtual Local Area Network) associated with a specific device.
+    """Represents a VLAN (Virtual Local Area Network) associated with a
+    specific device.
+
     Attributes:
         vlan_description (CharField): A brief description of the VLAN (max length 100).
         vlan_number (IntegerField): The VLAN identifier number.
@@ -285,10 +288,9 @@ class VLAN(models.Model):
         return f"VLAN {self.vlan_number} - {self.vlan_description}"
 
 class Isolation_History(models.Model):
-    """
-    Represents the isolation history for network interfaces.
-    Tracks when interfaces are isolated and reinitialized.
-    
+    """Represents the isolation history for network interfaces. Tracks when
+    interfaces are isolated and reinitialized.
+
     Attributes:
         interface (ForeignKey): Reference to the Interfacce this history belongs to.
         isolation_date (DateTimeField): Timestamp when the interface was isolated.
@@ -320,12 +322,13 @@ class Isolation_History(models.Model):
 
     @property
     def is_active(self):
-        """Returns True if this isolation is still active (no reinitialization date)"""
+        """Returns True if this isolation is still active (no reinitialization
+        date)"""
         return self.reinitialization_date is None
 
 class Interfacce(models.Model):
-    """
-    Represents a network interface associated with a device.
+    """Represents a network interface associated with a device.
+
     Attributes:
         MODE_CHOICES (list): Available interface modes ('access' or 'trunk').
         device (ForeignKey): Reference to the Apparato device this interface belongs to.
@@ -404,7 +407,8 @@ class Interfacce(models.Model):
     
     @property
     def current_isolation(self):
-        """Returns the active isolation history record if the interface is currently isolated."""
+        """Returns the active isolation history record if the interface is
+        currently isolated."""
         return self.isolation_history.filter(reinitialization_date__isnull=True).first()
     
     @property
@@ -436,7 +440,8 @@ class Interfacce(models.Model):
             self.save()
     
     def save(self, *args, **kwargs):
-        """Save the interface, creating isolation history records when status changes.
+        """Save the interface, creating isolation history records when status
+        changes.
 
         Behavior:
         - On transition from not-isolated -> isolated: creates an Isolation_History record
@@ -472,8 +477,7 @@ class Interfacce(models.Model):
         super().save(*args, **kwargs)
 
 class Configfile(models.Model):
-    """
-    Model representing a configuration file associated with a device.
+    """Model representing a configuration file associated with a device.
 
     Attributes:
         conf_file (FileField): The uploaded configuration file. Cannot be blank or null.

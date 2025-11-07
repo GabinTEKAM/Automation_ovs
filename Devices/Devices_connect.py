@@ -6,12 +6,12 @@ import time
 import os
 import re
 class DeviceConnectionError(Exception):
-    """Custom exception for connection failures"""
+    """Custom exception for connection failures."""
     pass
 
 class TemplateLoader:
-    """
-    Loads and renders Jinja2 templates for device configurations.
+    """Loads and renders Jinja2 templates for device configurations.
+
     Args:
         template_dir (str): Directory containing template files, relative to the current file. Defaults to "devices_templates".
     Attributes:
@@ -135,8 +135,7 @@ class NetworkDevice:
                 self.connection = None
 
     def _send_commands(self, commands):
-        """
-        Internal method to send commands with error handling.
+        """Internal method to send commands with error handling.
 
         Args:
             commands (list[str]): List of commands to send to the device.
@@ -156,8 +155,7 @@ class NetworkDevice:
             self.disconnect()
 
     def create_vlan(self, vlan_list, **kwargs):
-        """
-        Create one or more VLANs using a template.
+        """Create one or more VLANs using a template.
 
         :param vlan_list: List[Dict] - Each dict should contain 'vlan_id', 'vlan_name', and any additional context
         """
@@ -188,7 +186,7 @@ class NetworkDevice:
             raise
 
     def __enter__(self):
-        """Context manager entry"""
+        """Context manager entry."""
         self.connect()
         return self 
     
@@ -212,8 +210,7 @@ class NetworkDevice:
         # return self.__class__.parsing_interfacce(interf_list) 
 
     def delete_vlan(self, vlan_list: list[int]):
-        """
-        Delete one or more VLANs using a template.
+        """Delete one or more VLANs using a template.
 
         :param vlan_list: List[int] - List of VLAN IDs to delete
         """
@@ -274,8 +271,9 @@ class NetworkDevice:
             raise
 
     def assign_interf_vlan_trunk(self, mapping_list: list[dict]):
-        """
-        Assigns VLAN trunk configurations to device interfaces based on the provided mapping list.
+        """Assigns VLAN trunk configurations to device interfaces based on the
+        provided mapping list.
+
         Each item in `mapping_list` should be a dictionary containing:
             - 'interface_name': str, the name of the interface to configure.
             - 'vlan_native': int or str, the native VLAN ID for the trunk.
@@ -303,8 +301,7 @@ class NetworkDevice:
         
     @staticmethod
     def parsing_interfaces(output: str) -> list:
-        """
-        Parses interface names from command output.
+        """Parses interface names from command output.
 
         Args:
             output (str): Raw output from interface discovery command.
@@ -339,9 +336,7 @@ class NetworkDevice:
     
     
     def additionalConfig(self, device):
-        """
-        Send additional configuration from a file to the device.
-        """
+        """Send additional configuration from a file to the device."""
         try:
             if not self.connection:
                 self.connect()

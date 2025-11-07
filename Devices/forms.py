@@ -11,12 +11,14 @@ class ApparatoForm(forms.ModelForm):
         exclude = ['ssh_password', 'enable_password', 'datapath_id']  # Exclude the BinaryFields
 
     def __init__(self, *args, **kwargs):
-        """Initialize the form, populating password fields from decrypted values.
+        """Initialize the form, populating password fields from decrypted
+        values.
 
-        If an instance exists, populate the password fields with decrypted values so the
-        admin UI shows the current password (rendered into the password input when desired).
-        Also capture plaintext password submissions into the instance temporary attributes
-        that will be encrypted on save.
+        If an instance exists, populate the password fields with
+        decrypted values so the admin UI shows the current password
+        (rendered into the password input when desired). Also capture
+        plaintext password submissions into the instance temporary
+        attributes that will be encrypted on save.
         """
         super().__init__(*args, **kwargs)
         if self.instance and self.instance.pk:
@@ -27,10 +29,11 @@ class ApparatoForm(forms.ModelForm):
             self.instance._plaintext_enable_password = self.data.get(self.add_prefix("enable_password"))
             
     def clean(self):
-        """Validate form data and enforce SSH-required fields when protocol is SSH.
+        """Validate form data and enforce SSH-required fields when protocol is
+        SSH.
 
-        Ensures username and password are present for SSH devices. Also returns the
-        cleaned_data for downstream processing.
+        Ensures username and password are present for SSH devices. Also
+        returns the cleaned_data for downstream processing.
         """
         cleaned_data = super().clean()
         protocol = cleaned_data.get("protocol")
@@ -46,8 +49,9 @@ class ApparatoForm(forms.ModelForm):
     def save(self, commit=True):
         """Save the form while preserving plaintext passwords for encryption.
 
-        Stores plaintext password values into temporary instance attributes that
-        the model's save() will encrypt before persisting.
+        Stores plaintext password values into temporary instance
+        attributes that the model's save() will encrypt before
+        persisting.
         """
         instance = super().save(commit=False)
         instance._plaintext_ssh_password = self.cleaned_data.get('ssh_password')
@@ -91,9 +95,11 @@ class InterfaceForm(forms.ModelForm):
     class Meta: 
         fields=["interface_name", "device"] 
         def __init__(self, *args, **kwargs ):
-            """Initialize the InterfaceForm; clear initial values for new instances.
+            """Initialize the InterfaceForm; clear initial values for new
+            instances.
 
-            For edit forms, the fields are intentionally blank to encourage explicit input.
+            For edit forms, the fields are intentionally blank to
+            encourage explicit input.
             """
             super().__init__(*args, **kwargs)
             if self.instance and self.instance.pk:
@@ -121,7 +127,8 @@ class ApparatoUpdateForm(forms.ModelForm):
         model = Apparato
         exclude = ['datapath_id']
     def __init__(self, *args, **kwargs):
-        """Initialize the update form and optionally disable fields when interfaces exist.
+        """Initialize the update form and optionally disable fields when
+        interfaces exist.
 
         When `has_interfaces` is True the `protocol` and `device_type` fields are disabled
         to prevent inconsistent changes that would break existing interfaces.

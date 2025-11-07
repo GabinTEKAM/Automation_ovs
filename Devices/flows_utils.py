@@ -125,15 +125,14 @@ def find_node_by_ip(ip: str) -> Optional[str]:
     return None
 
 def get_port_number_by_name( node_id:str, port_name:str) -> Optional[str]:
-    """
-        Find the port number by its name in the specified node
-        
-        Args:
-            node_id (str): ID of the node to search in
-            port_name (str): Name of the port to find
-            
-        Returns:
-            The port number if found, None otherwise
+    """Find the port number by its name in the specified node.
+
+    Args:
+        node_id (str): ID of the node to search in
+        port_name (str): Name of the port to find
+
+    Returns:
+        The port number if found, None otherwise
     """
     nodes = get_nodes()  # Fresh data each call
     # Iterate through the nodes to find the specified node
@@ -147,7 +146,7 @@ def get_port_number_by_name( node_id:str, port_name:str) -> Optional[str]:
     return None
 
 def flow_from_file(node_id, table_id, flow_id, flow_body):
-    """Construct the correct ODL RESTCONF URL for a specific flow"""
+    """Construct the correct ODL RESTCONF URL for a specific flow."""
     url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/{table_id}/flow/{flow_id}"
     try: 
         return send_odl_request("put", url, data=flow_body)
@@ -182,8 +181,8 @@ def delete_flow_robust(node_id: str, table_id: int, flow_id: str) -> bool:
 
 
 def access_interface_vlan(node_id: str, interface_name: str, vlan_id: int, allowed_interfaces: list) -> bool:
-    """Assign a VLAN to a specific interface on a node in access mode
-    
+    """Assign a VLAN to a specific interface on a node in access mode.
+
     This creates two flows:
     1. Tag untagged packets FROM access port with the VLAN ID and forward to allowed interfaces
     2. Untag packets TO access port (remove VLAN tag before delivery to access port)
@@ -303,8 +302,8 @@ def access_interface_vlan(node_id: str, interface_name: str, vlan_id: int, allow
         return False
 
 def trunk_interface_vlan(node_id: str, interface_name: str, allowed_vlan: int, allowed_interfaces: list) -> bool:
-    """Allow a specific VLAN on a trunk interface
-    
+    """Allow a specific VLAN on a trunk interface.
+
     This creates flows to:
     1. Accept tagged packets with the allowed VLAN from trunk port
     2. Forward them to all allowed interfaces for this VLAN (broadcast/flooding)
@@ -378,7 +377,7 @@ def trunk_interface_vlan(node_id: str, interface_name: str, allowed_vlan: int, a
         return False
 
 def validate_vlan_id(vlan_id: int) -> bool:
-    """Validate VLAN ID is in acceptable range"""
+    """Validate VLAN ID is in acceptable range."""
     return 1 <= vlan_id <= 4094
 
 def isolated_interface(node_id: str, interface_name: str) -> bool:
@@ -561,15 +560,14 @@ def delete_interface_flows(node_id: str, interface_name: str, interface_data: di
 
 
 def reset_interface_flows(node_id: str, interface_name: str, current_interface_data: dict) -> bool:
-    """
-    Reset an interface by deleting all its current flows (VLAN + isolation)
-    This is used when setting mode=None and vlan=None
-    
+    """Reset an interface by deleting all its current flows (VLAN + isolation)
+    This is used when setting mode=None and vlan=None.
+
     Args:
         node_id: OpenFlow node ID
         interface_name: Name of the interface to reset
         current_interface_data: Current interface configuration before reset
-    
+
     Returns:
         bool: True if reset was successful
     """
@@ -596,9 +594,7 @@ def reset_interface_flows(node_id: str, interface_name: str, current_interface_d
 
 
 def cleanup_table_flows(node_id: str, table_id: int=1) -> bool:
-    """
-    Clean up ALL flows in a specific table
-    """
+    """Clean up ALL flows in a specific table."""
     try:
         # Get all flows in the table
         url = f"/config/opendaylight-inventory:nodes/node/{node_id}"

@@ -1,5 +1,4 @@
-"""
-ASGI config for OVS_Project project.
+"""ASGI config for OVS_Project project.
 
 It exposes the ASGI callable as a module-level variable named ``application``.
 

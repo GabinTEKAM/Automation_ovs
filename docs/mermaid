@@ -1,0 +1,13 @@
+flowchart TD
+    INTERNET
+    RP[Reverse Proxy<br/>Nginx/Apache<br/>HTTP/HTTPS]
+    WSGI[WSGI Server<br/>Gunicorn<br/>Django Application]
+    STATIC[Static Files<br/>Nginx]
+    DB[Database<br/>PostgreSQL]
+    NETWORK[Network Devices<br/>SSH/OpenFlow]
+    
+    INTERNET --> RP
+    RP --> WSGI
+    WSGI --> STATIC
+    WSGI --> DB
+    WSGI --> NETWORK

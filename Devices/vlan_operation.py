@@ -15,8 +15,8 @@ from .openflow_vlan_management import modify_vlan_openflow, delete_vlan_openflow
 
 @method_decorator(login_required, name='dispatch')
 class VlanCreateView(View):
-    """
-    View for creating VLANs and associating them with a selected device.
+    """View for creating VLANs and associating them with a selected device.
+
     This view handles both GET and POST requests:
     - GET: Renders a formset for VLAN creation, allowing the user to select a device and input VLAN details.
     - POST: Processes the submitted formset, validates input, saves VLANs to the database, and pushes configuration to the device via SSH or OpenFlow as appropriate.
@@ -41,7 +41,8 @@ class VlanCreateView(View):
     template_name = 'Devices/create_vlan.html'
     
     def get_device(self):
-        """Retrieve the selected Apparato instance from URL kwargs or GET params.
+        """Retrieve the selected Apparato instance from URL kwargs or GET
+        params.
 
         Returns:
             Apparato or None: The selected device instance, or None if not specified.
@@ -97,7 +98,8 @@ class VlanCreateView(View):
         return render(request, self.template_name, context)
     
     def post(self, request, *args, **kwargs):
-        """Process submitted VLAN creation formset and push configuration to the device.
+        """Process submitted VLAN creation formset and push configuration to
+        the device.
 
         Validates formset, saves VLAN objects attached to the selected device, and
         applies changes to the physical device via SSH or OpenFlow depending on device protocol.
@@ -177,9 +179,10 @@ class VlanCreateView(View):
         def clean(self):
             """Validate the submitted VLAN formset entries.
 
-            Ensures no duplicate VLAN numbers or descriptions are present and that
-            at least one non-deleted form is included. Raises ValidationError when
-            the validation rules are not met.
+            Ensures no duplicate VLAN numbers or descriptions are
+            present and that at least one non-deleted form is included.
+            Raises ValidationError when the validation rules are not
+            met.
             """
             super().clean()
 
@@ -227,7 +230,8 @@ class VlanListView(View):
     template_name = 'Devices/vlan_list.html'
     
     def get(self, request, *args, **kwargs):
-        """Display the VLAN list for the selected device or list devices if none selected.
+        """Display the VLAN list for the selected device or list devices if
+        none selected.
 
         Args:
             request (HttpRequest): Incoming request.
@@ -297,9 +301,10 @@ class VlanUpdateView(UpdateView):
     def form_valid(self, form):
         """Handle successful form submission.
 
-        Applies the database changes and then synchronizes the change to the
-        physical device using SSH or OpenFlow-specific helpers. Any warnings
-        from device push operations are returned to the caller via messages or JSON.
+        Applies the database changes and then synchronizes the change to
+        the physical device using SSH or OpenFlow-specific helpers. Any
+        warnings from device push operations are returned to the caller
+        via messages or JSON.
         """
         old_vlan = VLAN.objects.get(pk=self.object.pk)  # Get original values before saving
         self.object = form.save()
@@ -388,7 +393,8 @@ class VlanUpdateView(UpdateView):
     def form_invalid(self, form):
         """Handle invalid form submissions for both AJAX and normal requests.
 
-        Returns JSON errors for AJAX clients, otherwise falls back to the base implementation.
+        Returns JSON errors for AJAX clients, otherwise falls back to
+        the base implementation.
         """
         if self.request.headers.get('X-Requested-With') == 'XMLHttpRequest':
             return JsonResponse({
@@ -401,12 +407,14 @@ class VlanUpdateView(UpdateView):
     def get_success_url(self):
         """Return the URL to redirect to after a successful update.
 
-        The URL includes the device query parameter to return to the correct device context.
+        The URL includes the device query parameter to return to the
+        correct device context.
         """
         return reverse('vlan-list') + f'?device={self.object.device.id}'
     
     def _reconfigure_affected_interfaces_on_update(self, netdev, updated_vlan):
-        """Reconfigure interfaces that were using the VLAN when it's updated"""
+        """Reconfigure interfaces that were using the VLAN when it's
+        updated."""
         from .models import Interfacce
         
         # Find interfaces that have this VLAN as their native VLAN (access or trunk native)
@@ -467,7 +475,8 @@ class VLANDeleteView(DeleteView):
     def get_success_url(self):
         """Return the URL to redirect to after a successful delete.
 
-        Redirects back to the VLAN list for the device the VLAN belonged to.
+        Redirects back to the VLAN list for the device the VLAN belonged
+        to.
         """
         # Redirect to the VLAN list for the same device
         return reverse('vlan-list') + f'?device={self.object.device.id}'
@@ -475,9 +484,10 @@ class VLANDeleteView(DeleteView):
     def delete(self, request, *args, **kwargs):
         """Delete the VLAN and reconfigure the device and database as needed.
 
-        Performs device-specific deletion steps (SSH/OpenFlow) and reconfigures
-        affected interfaces before removing the VLAN record.
-        Returns JSON for AJAX requests or redirects with messages for normal requests.
+        Performs device-specific deletion steps (SSH/OpenFlow) and
+        reconfigures affected interfaces before removing the VLAN
+        record. Returns JSON for AJAX requests or redirects with
+        messages for normal requests.
         """
         self.object = self.get_object()
         device = self.object.device
@@ -527,7 +537,7 @@ class VLANDeleteView(DeleteView):
             return response
     
     def _reconfigure_interfaces_on_vlan_deletion(self, netdev, vlan_to_delete):
-        """Reconfigure interfaces affected by VLAN deletion"""
+        """Reconfigure interfaces affected by VLAN deletion."""
         from .models import Interfacce, VLAN
         
         print(f"Reconfiguring interfaces for VLAN {vlan_to_delete.vlan_number} deletion...")
@@ -660,7 +670,8 @@ def push_vlan_to_device(vlan_objects, device):
 
 
 def  device_class(device):
-    """Create and return a NetworkDevice wrapper configured for the given device.
+    """Create and return a NetworkDevice wrapper configured for the given
+    device.
 
     Args:
         device (Apparato): Device model instance.

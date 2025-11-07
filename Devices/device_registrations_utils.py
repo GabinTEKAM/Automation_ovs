@@ -184,4 +184,3 @@ def collect_interfaces(device):
     except Exception as e:
         return False, str(e)
     
-    

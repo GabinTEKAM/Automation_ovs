@@ -19,8 +19,8 @@ import re
 
 @method_decorator(login_required, name='dispatch')
 class InterfaceManagerView(TemplateView):
-    """
-    Displays the main dashboard for interface configuration.
+    """Displays the main dashboard for interface configuration.
+
     Attributes:
         template_name (str): Path to the template used for rendering the view.
     Methods:
@@ -32,11 +32,11 @@ class InterfaceManagerView(TemplateView):
                 devices (QuerySet): All Apparato objects ordered by device_name.
                 selected_device (Apparato or None): The currently selected device, if any.
     """
-    """Main interface configuration dashboard"""
+    """Main interface configuration dashboard."""
     template_name = 'Devices/interfaces_manager.html'
     
     def get_context_data(self, **kwargs):
-        """Get context data for rendering the interface manager"""
+        """Get context data for rendering the interface manager."""
         context = super().get_context_data(**kwargs)
         context['devices'] = Apparato.active.all().order_by('device_name')
         if 'device_id' in self.kwargs or  "device" in self.request.GET:
@@ -54,8 +54,8 @@ class InterfaceManagerView(TemplateView):
 
 @method_decorator(login_required, name='dispatch')
 class DeviceConfigAPI(View):
-    """
-    API view for handling device configuration operations.
+    """API view for handling device configuration operations.
+
     Methods
     -------
     get(request):
@@ -71,7 +71,7 @@ class DeviceConfigAPI(View):
     """
     
     def get(self, request):
-        """Get all configuration data for selected device"""
+        """Get all configuration data for selected device."""
         device_id = request.GET.get('device_id')
         print(f"Fetching configuration for device ID: {device_id}")
         if not device_id:
@@ -129,7 +129,7 @@ class DeviceConfigAPI(View):
             return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
 
     def post(self, request):
-        """Apply configuration to device"""
+        """Apply configuration to device."""
 
         try:
             # Update database with new configuration
@@ -395,11 +395,13 @@ class DeviceConfigAPI(View):
 
 @method_decorator(login_required, name='dispatch')
 class InterfaceCSVImportView(View):
-    """Django view for importing and validating device interface configurations from a CSV file.
-    This view processes a POST request containing a CSV file and a device ID. It parses each row of the CSV,
-    normalizes interface and mode values, matches interfaces against the device's existing interfaces, and
-    validates VLAN assignments. The results for each row, including validation status and any errors, are
-    returned in a JSON response.
+    """Django view for importing and validating device interface configurations
+    from a CSV file. This view processes a POST request containing a CSV file
+    and a device ID. It parses each row of the CSV, normalizes interface and
+    mode values, matches interfaces against the device's existing interfaces,
+    and validates VLAN assignments. The results for each row, including
+    validation status and any errors, are returned in a JSON response.
+
     Methods
     -------
     post(request):
@@ -565,8 +567,8 @@ class InterfaceCSVImportView(View):
 
 @method_decorator(login_required, name='dispatch')
 class InterfaceDiscoveryView(View):
-    """
-    View to discover network interfaces for a given device.
+    """View to discover network interfaces for a given device.
+
     GET request parameters:
         - device_id (str): The ID of the device to discover interfaces for.
     Workflow:
@@ -675,17 +677,19 @@ class InterfaceDiscoveryView(View):
         
 @method_decorator(login_required, name='dispatch')
 class IsolationHistoryView(TemplateView):
-    """
-    View to display the history of interfaces that have been isolated and then reinitialized.
-    Only shows interfaces with reinitialization_date (completed isolation cycles).
-    Groups by device for better organization.
+    """View to display the history of interfaces that have been isolated and
+    then reinitialized.
+
+    Only shows interfaces with reinitialization_date (completed
+    isolation cycles). Groups by device for better organization.
     """
     template_name = 'Devices/isolation_history.html'
     
     def get_context_data(self, **kwargs):
         """Build context for the isolation history template.
 
-        Returns context containing grouped isolation history records by device and counts for presentation.
+        Returns context containing grouped isolation history records by
+        device and counts for presentation.
         """
         context = super().get_context_data(**kwargs)
         

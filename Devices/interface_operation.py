@@ -132,17 +132,30 @@ class DeviceConfigAPI(View):
         """Apply configuration to device."""
 
         try:
-            # Update database with new configuration
             config = json.loads(request.body)
+            device = Apparato.active.get(id=config['device_id'])
+            
             # Get all interface IDs first
             interface_ids = [interface['id'] for interface in config['interfaces']]
 
+            # STEP 1: Capture PREVIOUS state BEFORE any updates
             # Prefetch all interfaces and their allowed_vlans in one query
             interfaces_objs = Interfacce.objects.filter(id__in=interface_ids).prefetch_related('allowed_vlans')
 
-            # Create a mapping for quick access
-            interface_map = {str(obj.id): obj for obj in interfaces_objs}
+            # Create a mapping for quick access and store previous state
+            interface_map = {}
+            previous_state = {}
+            
+            for obj in interfaces_objs:
+                interface_map[str(obj.id)] = obj
+                # Capture previous state before any modifications
+                previous_state[str(obj.id)] = {
+                    'mode': obj.mode,
+                    'vlan': obj.vlan.vlan_number if obj.vlan else None,
+                    'allowed_vlans': [v.vlan_number for v in obj.allowed_vlans.all()]
+                }
 
+            # STEP 2: Update database with new configuration
             for interface in config['interfaces']:
                 interface_obj = interface_map.get(interface['id'])
                 if interface_obj:
@@ -171,24 +184,54 @@ class DeviceConfigAPI(View):
                 ['vlan_id', 'mode']
             )
             
-            device = Apparato.active.get(id=config['device_id']) 
+            # STEP 3: Build device configuration mappings with previous state for proper cleanup
             access_interfaces, trunk_interfaces, reset_interfaces = [], [], []
+            
             for interface in config['interfaces']:
+                # Get the PREVIOUS state we captured earlier
+                prev_state = previous_state.get(interface['id'], {})
+                old_mode = prev_state.get('mode')
+                old_vlan = prev_state.get('vlan')
+                old_allowed_vlans = prev_state.get('allowed_vlans', [])
+                
+                new_mode = interface.get('mode', '')
+                
+                # Detect mode transitions that require explicit cleanup
+                mode_changed = (old_mode is not None and old_mode != '' and old_mode != new_mode)
+                
                 if interface['mode'] == 'access':
                     access_interfaces.append({
                         'interface_name': interface['interface_name'],
-                        'vlan_id': VLAN.objects.get(id = int(interface['vlan'])).vlan_number
+                        'vlan_id': VLAN.objects.get(id = int(interface['vlan'])).vlan_number,
+                        'previous_mode': old_mode,
+                        'previous_vlan': old_vlan,
+                        'previous_allowed_vlans': old_allowed_vlans,
+                        'mode_changed': mode_changed
                     })
                 elif interface['mode'] == 'trunk':
+                    new_allowed_vlans = [VLAN.objects.get(id = int(vlan_id)).vlan_number for vlan_id in interface['allowed_vlans']]
+                    new_native_vlan = VLAN.objects.get(id = int(interface['vlan'])).vlan_number if interface.get('vlan') else None
+                    
+                    # For trunk mode, check if allowed VLANs changed (needs explicit cleanup on some devices)
+                    vlans_changed = (old_mode == 'trunk' and set(old_allowed_vlans) != set(new_allowed_vlans))
+                    
                     trunk_interfaces.append({
                         'interface_name': interface['interface_name'],
-                        'allowed_vlans': [VLAN.objects.get(id = int(vlan_id)).vlan_number for vlan_id in interface['allowed_vlans']],
-                        'vlan_native': VLAN.objects.get(id = int(interface['vlan'])).vlan_number if interface.get('vlan') else None
+                        'allowed_vlans': new_allowed_vlans,
+                        'vlan_native': new_native_vlan,
+                        'previous_mode': old_mode,
+                        'previous_vlan': old_vlan,
+                        'previous_allowed_vlans': old_allowed_vlans,
+                        'mode_changed': mode_changed,
+                        'vlans_changed': vlans_changed
                     })
                 elif not interface['mode'] or interface['mode'] == '':
                     # Reset interface - set to default VLAN 1 for SSH devices
                     reset_interfaces.append({
-                        'interface_name': interface['interface_name']
+                        'interface_name': interface['interface_name'],
+                        'previous_mode': old_mode,
+                        'previous_vlan': old_vlan,
+                        'previous_allowed_vlans': old_allowed_vlans
                     })
             
             print(f"Processing: {len(access_interfaces)} access, {len(trunk_interfaces)} trunk, {len(reset_interfaces)} reset interfaces")
@@ -202,8 +245,14 @@ class DeviceConfigAPI(View):
                     'secret': device.decrypted_enable_password,
                 }
                 connection = NetworkDevice(netmiko_params)
-                connection.assign_interf_vlan_access(access_interfaces)
-                connection.assign_interf_vlan_trunk(trunk_interfaces)
+                
+                # Apply access mode configurations
+                if access_interfaces:
+                    connection.assign_interf_vlan_access(access_interfaces)
+                
+                # Apply trunk mode configurations with proper cleanup
+                if trunk_interfaces:
+                    connection.assign_interf_vlan_trunk(trunk_interfaces)
                 
                 # Handle reset interfaces - set to default VLAN 1 (access mode)
                 if reset_interfaces:
@@ -212,7 +261,11 @@ class DeviceConfigAPI(View):
                     for reset_intf in reset_interfaces:
                         reset_access_interfaces.append({
                             'interface_name': reset_intf['interface_name'],
-                            'vlan_id': 1  # Default VLAN
+                            'vlan_id': 1,  # Default VLAN
+                            'previous_mode': reset_intf.get('previous_mode'),
+                            'previous_vlan': reset_intf.get('previous_vlan'),
+                            'previous_allowed_vlans': reset_intf.get('previous_allowed_vlans', []),
+                            'mode_changed': True
                         })
                     connection.assign_interf_vlan_access(reset_access_interfaces) 
             else:
@@ -229,11 +282,12 @@ class DeviceConfigAPI(View):
                 interfaces_to_modify = []
                 
                 # Categorize interfaces for targeted deletion
+                # For OpenFlow, we query the UPDATED database state because flows are managed there
                 for interface in config['interfaces']:
                     interface_name = interface['interface_name']
                     new_mode = interface.get('mode')
                     
-                    # Get current interface configuration from database
+                    # Get current interface configuration from database (already updated)
                     try:
                         current_intf = Interfacce.objects.get(
                             device=device, 
@@ -644,7 +698,7 @@ class InterfaceDiscoveryView(View):
             
             else:
                 # Handle SSH devices
-                interfaces_result = collect_interfaces(request, device)
+                interfaces_result = collect_interfaces( device)
                 if not interfaces_result[0]:
                     return JsonResponse({'status': 'error', 'message': interfaces_result[1]}, status=400)
                 

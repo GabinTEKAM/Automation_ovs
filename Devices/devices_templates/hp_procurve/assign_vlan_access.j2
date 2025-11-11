@@ -1,0 +1,17 @@
+{% for mapping in interface_vlan_mapping %}
+interface {{ mapping.interface_name }}
+{% if mapping.previous_mode == 'trunk'  %}
+{# Complete cleanup when switching from trunk to access #}
+{% if mapping.previous_allowed_vlans %}
+{% for vlan in mapping.previous_allowed_vlans %}
+no vlan {{ vlan }} tagged {{ mapping.interface_name }}
+{% endfor %}
+{% endif %}
+{% endif %}
+{% if mapping.previous_vlan %}
+no vlan {{ mapping.previous_vlan }} untagged {{ mapping.interface_name }}
+{% endif %}
+{# HP ProCurve: Assign interface to access VLAN #}
+vlan {{ mapping.vlan_id }} untagged {{ mapping.interface_name }}
+exit
+{% endfor %}

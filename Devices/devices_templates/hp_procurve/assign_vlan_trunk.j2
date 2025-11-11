@@ -1,0 +1,32 @@
+{% for mapping in  interface_vlan_mapping %}
+{% if mapping.previous_mode == 'access' or mapping.mode_changed %}
+{# Complete cleanup when switching from access to trunk #}
+{# HP ProCurve: Remove from previous access VLAN #}
+{% if mapping.previous_vlan %}
+vlan {{ mapping.previous_vlan }}
+no untagged {{ mapping.interface_name }}
+exit
+{% endif %}
+{% endif %}
+{% if mapping.vlans_changed and mapping.previous_mode == 'trunk' %}
+{# HP ProCurve: CRITICAL - Must explicitly remove old tagged VLANs #}
+{# HP ProCurve APPENDS VLANs, doesn't replace them like Cisco #}
+{% if mapping.previous_allowed_vlans %}
+{% for vlan in mapping.previous_allowed_vlans %}
+no vlan {{ vlan }}  tagged {{ mapping.interface_name }}
+{% endfor %}
+{% endif %}
+{% endif %}
+{# HP ProCurve: Add interface to new trunk VLANs #}
+{% for vlan in mapping.allowed_vlans %}
+vlan {{ vlan }}
+tagged {{ mapping.interface_name }}
+exit
+{% endfor %}
+{% if mapping.vlan_native %}
+{# Set native (untagged) VLAN if specified #}
+vlan {{ mapping.vlan_native }}
+untagged {{ mapping.interface_name }}
+exit
+{% endif %}
+{% endfor %}

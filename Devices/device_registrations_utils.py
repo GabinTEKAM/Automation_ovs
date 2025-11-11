@@ -48,7 +48,7 @@ def process_ssh_devices(request):
                 netdev = NetworkDevice(device_params)   
                 netdev.create_vlan([{"vlan_id": vlan.vlan_number, "vlan_name": vlan.vlan_description}])
                 # Collect interfaces for the device
-                success, result = collect_interfaces(request, device)
+                success, result = collect_interfaces(device)
                 if success:
                     ssh_state['completed'].append({
                         'id': device_id,

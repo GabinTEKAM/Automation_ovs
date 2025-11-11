@@ -59,9 +59,14 @@ class TemplateLoader:
         template_path = f"{vendor}/{template_name}.j2"
         try:
             template = self.env.get_template(template_path)
+            print(f"Loaded template: {template}")
             print(f"Rendering template: {template_path} with context: {context}")
-        except Exception as e:
+        except FileNotFoundError as e:
+            # Explicitly raise FileNotFoundError so callers can handle it
             raise FileNotFoundError(f"Template {template_path} not found") from e
+        except Exception as e:
+            # Wrap other errors in a clear runtime error
+            raise RuntimeError(f"Error loading template {template_path}: {e}") from e
         return template.render(**context).splitlines()
     
 class NetworkDevice:
@@ -76,14 +81,6 @@ class NetworkDevice:
         self.connection = None
         self.template_loader = TemplateLoader()
         
-        # Device type to Netmiko device_type mapping
-        self._netmiko_type_map = {
-                'cisco_ios': 'cisco_ios',
-                'huawei': 'huawei',
-                'hp_procurve': 'hp_procurve',
-                'aruba_aoscx': 'aruba_os',
-                'dlink': 'dlink_ds'
-            }
 
     def connect(self, max_retries=1, retry_delay=5):
         """
@@ -96,7 +93,7 @@ class NetworkDevice:
             bool: True if connection is successful, raises DeviceConnectionError otherwise.
         """
         netmiko_params = {
-            'device_type': self._netmiko_type_map.get(self.device_type, 'cisco_ios'),
+            'device_type': self.device_info['device_type'],
             'host': self.device_info['host'],
             'username': self.device_info['username'],
             'password': self.device_info['password'],
@@ -236,12 +233,21 @@ class NetworkDevice:
              
     
     def assign_interf_vlan_access(self, mapping_list: list[dict]):
-        """Assign VLANs to multiple interfaces based on a mapping list.
+        """Assign VLANs to multiple interfaces in access mode.
+
+        This method handles mode transitions intelligently:
+        - When switching from trunk to access mode, it clears trunk-specific 
+          configuration (allowed VLANs, native VLAN, trunk encapsulation).
+        - Uses vendor-specific commands to ensure clean configuration state.
 
         Args:
-            mapping_list (list[dict]): A list of dictionaries, each containing
+            mapping_list (list[dict]): A list of dictionaries, each containing:
                 'interface_name' (str): The name of the interface.
                 'vlan_id' (int): The VLAN ID to assign to the interface.
+                'previous_mode' (str, optional): Previous mode ('trunk', 'access', or None).
+                'previous_vlan' (int, optional): Previous VLAN ID.
+                'previous_allowed_vlans' (list, optional): Previous allowed VLANs (for trunk).
+                'mode_changed' (bool, optional): Whether mode changed from previous state.
 
         Returns:
             None
@@ -251,7 +257,12 @@ class NetworkDevice:
 
         Example:
             mapping_list = [
-                {'interface_name': 'GigabitEthernet0/1', 'vlan_id': 10},
+                {
+                    'interface_name': 'GigabitEthernet0/1', 
+                    'vlan_id': 10,
+                    'previous_mode': 'trunk',
+                    'mode_changed': True
+                },
                 {'interface_name': 'GigabitEthernet0/2', 'vlan_id': 20}
             ]
             assign_interf_vlan_access(mapping_list)
@@ -271,18 +282,47 @@ class NetworkDevice:
             raise
 
     def assign_interf_vlan_trunk(self, mapping_list: list[dict]):
-        """Assigns VLAN trunk configurations to device interfaces based on the
-        provided mapping list.
+        """Assigns VLAN trunk configurations to device interfaces.
 
-        Each item in `mapping_list` should be a dictionary containing:
-            - 'interface_name': str, the name of the interface to configure.
-            - 'vlan_native': int or str, the native VLAN ID for the trunk.
-            - 'allowed_vlans': list of int or str, VLAN IDs allowed on the trunk.
-        The method renders the appropriate configuration commands using a template loader and sends them to the device.
+        This method handles vendor-specific behaviors:
+        - Cisco IOS: Replaces allowed VLANs entirely with new list (no append).
+          Uses 'switchport trunk allowed vlan <list>' which overwrites previous config.
+        - HP ProCurve: APPENDS VLANs to existing configuration.
+          MUST explicitly remove old VLANs before adding new ones to avoid accumulation.
+        
+        Mode transitions are handled automatically:
+        - When switching from access to trunk, clears access mode configuration.
+        - When updating trunk VLANs, clears old VLANs based on vendor behavior.
+
         Args:
             mapping_list (list[dict]): List of interface-to-VLAN trunk mappings.
+                Each dictionary should contain:
+                - 'interface_name' (str): Name of the interface to configure.
+                - 'vlan_native' (int or str, optional): Native VLAN ID for the trunk.
+                - 'allowed_vlans' (list): VLAN IDs allowed on the trunk.
+                - 'previous_mode' (str, optional): Previous mode ('access', 'trunk', or None).
+                - 'previous_vlan' (int, optional): Previous VLAN ID.
+                - 'previous_allowed_vlans' (list, optional): Previous allowed VLANs.
+                - 'mode_changed' (bool, optional): Whether mode changed from previous state.
+                - 'vlans_changed' (bool, optional): Whether allowed VLANs changed.
+
+        Returns:
+            None
+
         Raises:
             Exception: Propagates any exception encountered during command rendering or sending.
+
+        Example:
+            mapping_list = [
+                {
+                    'interface_name': 'GigabitEthernet0/1',
+                    'vlan_native': 1,
+                    'allowed_vlans': [10, 20, 30],
+                    'previous_mode': 'trunk',
+                    'previous_allowed_vlans': [10, 40],  # Will be cleaned up
+                    'vlans_changed': True
+                }
+            ]
         """
         
         # mapping_list is a list of dicts: [{'interface_name': ..., 'vlan_native': ..., 'allowed_vlans': [...]}, ...]
@@ -317,7 +357,7 @@ class NetworkDevice:
             if not line:
                 continue
 
-            if line.startswith("Interface"):
+            if line.startswith("Interface") or line.startswith("Port"):
                 start_parsing = True
                 continue
 
@@ -327,7 +367,7 @@ class NetworkDevice:
                     continue
 
                 interface_name = parts[0]
-                if interface_name.lower().startswith(("vlan", "loopback", "null", "tunnel")):
+                if interface_name.lower().startswith(("vlan", "loopback", "null", "tunnel", "-")):
                     continue
 
                 interfaces.append(interface_name)

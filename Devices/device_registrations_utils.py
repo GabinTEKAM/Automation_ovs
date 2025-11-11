@@ -177,8 +177,6 @@ def collect_interfaces(device):
             )
             if created:
                 created_interfaces.append(interface)
-            else:
-                print(f"Interface {name} already exists, skipping...")
         
         return True, len(created_interfaces)
     except Exception as e:

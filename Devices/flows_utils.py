@@ -42,8 +42,6 @@ def send_odl_request(method: str, url_suffix: str, data: Optional[Dict] = None, 
         response.raise_for_status()
         return response
     except requests.exceptions.RequestException as e:
-        if hasattr(e, 'response') and e.response is not None:
-            print(f"Response content: {e.response.text}")
         raise
 
 def get_nodes()-> Dict:
@@ -98,8 +96,6 @@ def get_device_status(ip: str) -> str:
     """
     nodes = get_nodes()  # Fresh data each call
     for node in nodes.get('nodes', {}).get('node', []):
-        print(f"Checking node: {node.get('id')}")
-        print(f"Node IP: {node.get('flow-node-inventory:ip-address')}")
         if node.get('flow-node-inventory:ip-address') == ip:
             for connector in node.get('node-connector', []):
                 state = connector.get('flow-node-inventory:state')
@@ -120,7 +116,6 @@ def find_node_by_ip(ip: str) -> Optional[str]:
         node_id = node['id']  # e.g., openflow:1
         if 'flow-node-inventory:ip-address' in node:
             if node['flow-node-inventory:ip-address'] == ip:
-                print(f"Node ID for IP {ip} is {node_id}")
                 return node_id
     return None
 
@@ -173,8 +168,7 @@ def delete_flow_robust(node_id: str, table_id: int, flow_id: str) -> bool:
         send_odl_request("DELETE", alt_flow_url)
         return True
     except requests.exceptions.HTTPError as e:
-        if e.response.status_code != 404:
-            print(f"❌ Alternative deletion failed for {flow_id}: {e}")
+        pass
     
     return False
 
@@ -188,12 +182,10 @@ def access_interface_vlan(node_id: str, interface_name: str, vlan_id: int, allow
     2. Untag packets TO access port (remove VLAN tag before delivery to access port)
     """
     if not validate_vlan_id(vlan_id):
-        print(f"Invalid VLAN ID: {vlan_id}")
         return False
         
     port_number = get_port_number_by_name(node_id, interface_name)
     if not port_number:
-        print(f"Port {interface_name} not found on node {node_id}")
         return False
      # Use structured cookies for easy identification
     from_port_cookie = 0x30000000 | (vlan_id << 8) | int(port_number.split(':')[-1])
@@ -293,12 +285,8 @@ def access_interface_vlan(node_id: str, interface_name: str, vlan_id: int, allow
         # Install both flows
         send_odl_request("PUT", flow1_url, data=flow1_body)
         send_odl_request("PUT", flow2_url, data=flow2_body)
-        print(f"Access VLAN flows added for {interface_name}:")
-        print(f"  FROM {interface_name}: untagged -> VLAN {vlan_id} -> {[iface for iface in allowed_interfaces if iface != interface_name]}")
-        print(f"  TO {interface_name}: VLAN {vlan_id} -> untagged -> {interface_name}")
         return True
     except requests.exceptions.RequestException as e:
-        print(f"Error adding access interface VLAN flows: {e}")
         return False
 
 def trunk_interface_vlan(node_id: str, interface_name: str, allowed_vlan: int, allowed_interfaces: list) -> bool:
@@ -309,14 +297,12 @@ def trunk_interface_vlan(node_id: str, interface_name: str, allowed_vlan: int, a
     2. Forward them to all allowed interfaces for this VLAN (broadcast/flooding)
     """
     if not validate_vlan_id(allowed_vlan):
-        print(f"Invalid VLAN ID: {allowed_vlan}")
         return False
     trunk_cookies = 0x40000000 | (allowed_vlan << 8) | int(get_port_number_by_name(node_id, interface_name).split(':')[-1])
      # Use structured cookies for easy identification
     flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/1/flow/trunk_interface_{interface_name}_vlan{allowed_vlan}"
     port_number = get_port_number_by_name(node_id, interface_name)
     if not port_number:
-        print(f"Port {interface_name} not found on node {node_id}")
         return False
     
     # Create output actions for all allowed interfaces (except the input interface)
@@ -370,10 +356,8 @@ def trunk_interface_vlan(node_id: str, interface_name: str, allowed_vlan: int, a
     
     try:
         send_odl_request("PUT", flow_url, data=flow_body)
-        print(f"Trunk VLAN flow added: {interface_name} -> VLAN {allowed_vlan} -> {[iface for iface in allowed_interfaces if iface != interface_name]}")
         return True
     except requests.exceptions.RequestException as e:
-        print(f"Error adding trunk interface VLAN flow: {e}")
         return False
 
 def validate_vlan_id(vlan_id: int) -> bool:
@@ -385,7 +369,6 @@ def isolated_interface(node_id: str, interface_name: str) -> bool:
     flow_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/0/flow/isolate-interface-{interface_name}"
     port_number = get_port_number_by_name(node_id, interface_name)
     if not port_number:
-        print(f"Port {interface_name} not found on node {node_id}")
         return False
     
     flow_body = {
@@ -416,10 +399,8 @@ def isolated_interface(node_id: str, interface_name: str) -> bool:
     
     try:
         send_odl_request("PUT", flow_url, data=flow_body)
-        print(f"Isolation flow added for interface {interface_name}")
         return True
     except requests.exceptions.RequestException as e:
-        print(f"Error adding isolation flow: {e}")
         return False
     
 def remove_isolated_interface(node_id: str, interface_name: str) -> bool:
@@ -500,7 +481,6 @@ def remove_classification_flow(node_id: str, redirect_table: int = 1) -> bool:
         send_odl_request("DELETE", flow_url)
         return True
     except requests.exceptions.RequestException as e:
-        print(f"❌ Error removing classification flow: {e}")
         return False 
 
 def delete_interface_flows(node_id: str, interface_name: str, interface_data: dict) -> bool:
@@ -538,9 +518,7 @@ def delete_interface_flows(node_id: str, interface_name: str, interface_data: di
             for flow_id in flow_ids:
                 if delete_flow_robust(node_id, 1, flow_id):
                     deleted_count += 1
-                    print(f"🗑️ Deleted access flow: {flow_id}")
                 else:
-                    print(f"❌ Failed to delete access flow: {flow_id}")
                     success = False
     
     elif mode == 'trunk':
@@ -550,12 +528,9 @@ def delete_interface_flows(node_id: str, interface_name: str, interface_data: di
             flow_id = f"trunk_interface_{interface_name}_vlan{vlan_id}"
             if delete_flow_robust(node_id, 1, flow_id):
                 deleted_count += 1
-                print(f"🗑️ Deleted trunk flow: {flow_id}")
             else:
-                print(f"❌ Failed to delete trunk flow: {flow_id}")
                 success = False
     
-    print(f" Interface {interface_name}: deleted {deleted_count} VLAN flows, success: {success}")
     return success
 
 
@@ -571,24 +546,16 @@ def reset_interface_flows(node_id: str, interface_name: str, current_interface_d
     Returns:
         bool: True if reset was successful
     """
-    print(f"🔄 Resetting interface {interface_name} on {node_id}")
-    
     # Delete VLAN flows
     vlan_success = delete_interface_flows(node_id, interface_name, current_interface_data)
     
     # Delete isolation flows (if any exist)
     isolation_success = True
     isolation_flow_id = f"isolate-interface-{interface_name}"
-    if delete_flow_robust(node_id, 0, isolation_flow_id):
-        print(f"🗑️ Deleted isolation flow: {isolation_flow_id}")
+    delete_flow_robust(node_id, 0, isolation_flow_id)
     # Note: It's normal if isolation flow doesn't exist - interface wasn't isolated
     
     success = vlan_success and isolation_success
-    
-    if success:
-        print(f"✅ Successfully reset interface {interface_name}")
-    else:
-        print(f"❌ Partial failure resetting interface {interface_name}")
     
     return success
 
@@ -608,13 +575,10 @@ def cleanup_table_flows(node_id: str, table_id: int=1) -> bool:
                 for flow in flows:
                     flow_id = flow.get('id')
                     if delete_flow_robust(node_id, table_id, flow_id):
-                        print(f"✅ Deleted flow {flow_id} from table {table_id}")
                         flows_deleted += 1
                 break
         
-        print(f"🗑️ Cleaned up {flows_deleted} flows from table {table_id}")
         return True
         
     except Exception as e:
-        print(f"❌ Error cleaning up table {table_id}: {e}")
         return False

@@ -24,8 +24,6 @@ def batch_reset_interfaces_openflow(device: Apparato, interface_names: List[str]
         "total_flows_deleted": 0
     }
     
-    print(f"🔄 Batch resetting {len(interface_names)} interfaces on {device.device_name}")
-    
     for interface_name in interface_names:
         try:
             # Get current interface configuration
@@ -70,9 +68,6 @@ def batch_reset_interfaces_openflow(device: Apparato, interface_names: List[str]
                 "error": str(e)
             })
     
-    print(f"✅ Reset complete: {len(results['success'])} success, {len(results['failed'])} failed")
-    print(f"🗑️ Total flows deleted: {results['total_flows_deleted']}")
-    
     return results
 
 
@@ -92,21 +87,15 @@ def modify_interface_vlan_openflow(device: Apparato, interface_name: str,
     node_id = f"openflow:{device.datapath_id}"
     
     try:
-        print(f"🔧 Modifying interface {interface_name} on {device.device_name}")
-        
         # Step 1: Delete old VLAN flows - isolation flows remain untouched
-        delete_success = delete_interface_flows(node_id, interface_name, old_config)
-        if not delete_success:
-            print(f"⚠️ Warning: Some old flows may not have been deleted for {interface_name}")
+        delete_interface_flows(node_id, interface_name, old_config)
         
         # Step 2: Apply new configuration would happen in the main interface configuration logic
         # This function only handles the deletion part for targeted operations
         
-        print(f"✅ Interface {interface_name} prepared for new configuration")
         return True
         
     except Exception as e:
-        print(f"❌ Error modifying interface {interface_name}: {e}")
         return False
 
 
@@ -181,9 +170,4 @@ def verify_interface_flows(device: Apparato, interface_name: str) -> Dict:
 
 
 if __name__ == "__main__":
-    print("🚀 Efficient OpenFlow Interface Management")
-    print("Available functions:")
-    print("  - batch_reset_interfaces_openflow(device, interface_names)")
-    print("  - modify_interface_vlan_openflow(device, interface_name, old_config, new_config)")
-    print("  - get_interface_flow_ids(interface_name, interface_config)")
-    print("  - verify_interface_flows(device, interface_name)")
+    pass

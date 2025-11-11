@@ -29,15 +29,10 @@ def modify_vlan_openflow(device: Apparato, old_vlan_number: int, new_vlan_number
     node_id = f"openflow:{device.datapath_id}"
     
     try:
-        print(f"Modifying VLAN {old_vlan_number} -> {new_vlan_number} on device {node_id}")
-        print(f"Device ID: {device.id}, Device name: {device.device_name}")
-        
         # If interfaces not provided, query them using the updated VLAN object
         if access_interfaces is None or trunk_interfaces is None:
-            print(f"Querying interfaces for VLAN modification...")
             # Get the VLAN object (which now has the new number)
             vlan_obj = VLAN.objects.get(device=device, vlan_number=new_vlan_number)
-            print(f"Found VLAN object: ID={vlan_obj.id}, Number={vlan_obj.vlan_number}")
             
             # Get all interfaces affected by this VLAN (including isolated ones for cleanup)
             access_interfaces = list(Interfacce.objects.filter(
@@ -54,8 +49,6 @@ def modify_vlan_openflow(device: Apparato, old_vlan_number: int, new_vlan_number
                 # Note: Include isolated interfaces to clean up their flows  
             )) if trunk_interfaces is None else trunk_interfaces
         
-        print(f"Found {len(access_interfaces)} access and {len(trunk_interfaces)} trunk interfaces using VLAN {old_vlan_number}")
-        
         # Delete old flows for this VLAN
         _delete_vlan_flows(node_id, old_vlan_number, access_interfaces, trunk_interfaces)
         
@@ -65,11 +58,9 @@ def modify_vlan_openflow(device: Apparato, old_vlan_number: int, new_vlan_number
         non_isolated_trunk = [intf for intf in trunk_interfaces if not intf.is_isolated]
         _create_vlan_flows(node_id, new_vlan_number, non_isolated_access, non_isolated_trunk, device)
         
-        print(f"✅ Successfully modified VLAN {old_vlan_number} -> {new_vlan_number}")
         return True
         
     except Exception as e:
-        print(f"❌ Error modifying VLAN: {e}")
         return False
 
 
@@ -86,8 +77,6 @@ def delete_vlan_openflow(device: Apparato, vlan_number: int) -> bool:
     node_id = f"openflow:{device.datapath_id}"
     
     try:
-        print(f"Deleting VLAN {vlan_number} from device {node_id}")
-        
         # Get the VLAN object being deleted
         vlan_obj = VLAN.objects.get(device=device, vlan_number=vlan_number)
         
@@ -106,8 +95,6 @@ def delete_vlan_openflow(device: Apparato, vlan_number: int) -> bool:
             # Note: Include isolated interfaces to clean up their flows
         ))
         
-        print(f"Found {len(access_interfaces)} access and {len(trunk_interfaces)} trunk interfaces using VLAN {vlan_number}")
-        
         # Delete flows for this VLAN
         _delete_vlan_flows(node_id, vlan_number, access_interfaces, trunk_interfaces)
         
@@ -123,7 +110,6 @@ def delete_vlan_openflow(device: Apparato, vlan_number: int) -> bool:
                 mode=None
             )
             interfaces_to_reset.append(interface.interface_name)
-            print(f"Reset access interface {interface.interface_name} (mode=None, vlan=None)")
         
         # Handle trunk interfaces
         for interface in trunk_interfaces:
@@ -140,13 +126,11 @@ def delete_vlan_openflow(device: Apparato, vlan_number: int) -> bool:
                     mode=None
                 )
                 interfaces_to_reset.append(interface.interface_name)
-                print(f"Reset trunk interface {interface.interface_name} (no VLANs remaining)")
             else:
                 # Keep as trunk with remaining VLANs
                 # No need to manage native VLAN anymore
                 interface.save()
                 interfaces_to_reconfigure.append(interface)
-                print(f"Trunk interface {interface.interface_name} still has {len(remaining_vlans)} VLANs")
         
         # Recreate flows for trunk interfaces that still have VLANs (only non-isolated)
         if interfaces_to_reconfigure:
@@ -157,12 +141,9 @@ def delete_vlan_openflow(device: Apparato, vlan_number: int) -> bool:
         # Database deletion will be handled by the Django view
         # Do not delete vlan_obj here - let the view handle it
         
-        print(f"✅ Successfully deleted VLAN {vlan_number}")
-        print(f"📊 Reset {len(interfaces_to_reset)} interfaces, reconfigured {len(interfaces_to_reconfigure)} trunk interfaces")
         return True
         
     except Exception as e:
-        print(f"❌ Error deleting VLAN: {e}")
         return False
 
 
@@ -183,10 +164,7 @@ def _delete_vlan_flows(node_id: str, vlan_number: int, access_interfaces: List, 
         interface_name = interface.interface_name
         # Only delete the flow for the specific VLAN being deleted
         flow_id = f"trunk_interface_{interface_name}_vlan{vlan_number}"
-        if delete_flow_robust(node_id, 1, flow_id):
-            print(f"🗑️ Deleted trunk flow: {flow_id}")
-        else:
-            print(f"❌ Failed to delete trunk flow: {flow_id}")
+        delete_flow_robust(node_id, 1, flow_id)
 
 
 def _create_vlan_flows(node_id: str, vlan_number: int, access_interfaces: List, trunk_interfaces: List, device: Apparato) -> None:
@@ -202,22 +180,14 @@ def _create_vlan_flows(node_id: str, vlan_number: int, access_interfaces: List, 
         interface_name = interface.interface_name
         allowed_interfaces = [iface for iface in all_vlan_interfaces if iface != interface_name]
         
-        success = access_interface_vlan(node_id, interface_name, vlan_number, allowed_interfaces)
-        if success:
-            print(f"✅ Created access flows for {interface_name} VLAN {vlan_number}")
-        else:
-            print(f"❌ Failed to create access flows for {interface_name} VLAN {vlan_number}")
+        access_interface_vlan(node_id, interface_name, vlan_number, allowed_interfaces)
     
     # Create trunk interface flows
     for interface in trunk_interfaces:
         interface_name = interface.interface_name
         allowed_interfaces = [iface for iface in all_vlan_interfaces if iface != interface_name]
         
-        success = trunk_interface_vlan(node_id, interface_name, vlan_number, allowed_interfaces)
-        if success:
-            print(f"✅ Created trunk flow for {interface_name} VLAN {vlan_number}")
-        else:
-            print(f"❌ Failed to create trunk flow for {interface_name} VLAN {vlan_number}")
+        trunk_interface_vlan(node_id, interface_name, vlan_number, allowed_interfaces)
 
 
 def _reconfigure_remaining_trunk_interfaces(node_id: str, trunk_interfaces: List, device: Apparato) -> None:
@@ -257,11 +227,7 @@ def _reconfigure_remaining_trunk_interfaces(node_id: str, trunk_interfaces: List
                 allowed_interfaces.remove(interface_name)
             
             # Create trunk flow for this VLAN
-            success = trunk_interface_vlan(node_id, interface_name, vlan.vlan_number, allowed_interfaces)
-            if success:
-                print(f"✅ Reconfigured trunk flow for {interface_name} VLAN {vlan.vlan_number}")
-            else:
-                print(f"❌ Failed to reconfigure trunk flow for {interface_name} VLAN {vlan.vlan_number}")
+            trunk_interface_vlan(node_id, interface_name, vlan.vlan_number, allowed_interfaces)
 
 
 def reset_interface_openflow(device: Apparato, interface_name: str, current_interface_data: dict = None) -> bool:
@@ -279,8 +245,6 @@ def reset_interface_openflow(device: Apparato, interface_name: str, current_inte
     node_id = f"openflow:{device.datapath_id}"
     
     try:
-        print(f"🔄 Resetting interface {interface_name} on device {node_id}")
-        
         if current_interface_data:
             # Use provided current configuration - reset everything
             success = reset_interface_flows(node_id, interface_name, current_interface_data)
@@ -298,13 +262,7 @@ def reset_interface_openflow(device: Apparato, interface_name: str, current_inte
             # Reset everything including isolation
             success = reset_interface_flows(node_id, interface_name, interface_data)
         
-        if success:
-            print(f"✅ Successfully reset interface {interface_name}")
-        else:
-            print(f"❌ Partial failure resetting interface {interface_name}")
-        
         return success
         
     except Exception as e:
-        print(f"❌ Error resetting interface {interface_name}: {e}")
         return False

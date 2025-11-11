@@ -108,7 +108,6 @@ class DeviceRegistrationView(View):
                     }
                     request.session.modified = True 
                 if ssh_devices:
-                    print("Processing SSH devices...")
                     process_ssh_devices(request)
                 if openflow_devices:
                     process_openflow_devices(request)
@@ -417,7 +416,6 @@ class DeviceStatusBatchView(View):
         response_data = []
         
         for device in devices:
-            print(f"Checking status for device ID: {device}")
             # Use cache to avoid repeated checks within 2 minutes
             cache_key = f"device_status_{device.id}"
             cached_status = cache.get(cache_key)
@@ -456,7 +454,6 @@ class DeviceStatusBatchView(View):
         Returns:
             str: 'up' if SSH connection succeeded, otherwise 'down'.
         """
-        print("device", device)
         try:
             device_params = {
                 "host": device.ip_address,
@@ -465,14 +462,12 @@ class DeviceStatusBatchView(View):
                 "password": device.decrypted_ssh_password,
                 "secret": device.decrypted_enable_password,
             }
-            print("device_params", device_params)
             # Create and connect the device
             SSH_device = NetworkDevice(device_params)
             SSH_device.connect()
             SSH_device.disconnect()
             return "up"
         except Exception as  e:
-            print(f"SSH connection failed for {device.ip_address}: {str(e)}")
             return "down"
 
     def check_openflow_device(self, device):

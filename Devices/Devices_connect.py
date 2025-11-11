@@ -59,8 +59,6 @@ class TemplateLoader:
         template_path = f"{vendor}/{template_name}.j2"
         try:
             template = self.env.get_template(template_path)
-            print(f"Loaded template: {template}")
-            print(f"Rendering template: {template_path} with context: {context}")
         except FileNotFoundError as e:
             # Explicitly raise FileNotFoundError so callers can handle it
             raise FileNotFoundError(f"Template {template_path} not found") from e
@@ -107,12 +105,10 @@ class NetworkDevice:
                 return True
                 
             except (NetMikoTimeoutException, NetMikoAuthenticationException, SSHException) as e:
-                print(f"Attempt {attempt + 1}/{max_retries} failed: {str(e)}")
                 if attempt < max_retries - 1:
                     time.sleep(retry_delay)
                 continue
             except Exception as e:
-                print(f"Unexpected error: {str(e)}")
                 raise DeviceConnectionError(f"Connection failed: {str(e)}")
 
         raise DeviceConnectionError(f"Failed to connect after {max_retries} attempts")
@@ -125,9 +121,8 @@ class NetworkDevice:
         if self.connection:
             try:
                 self.connection.disconnect()
-                print("Connection closed")
             except Exception as e:
-                print(f"Error during disconnect: {str(e)}")
+                pass
             finally: 
                 self.connection = None
 
@@ -146,7 +141,6 @@ class NetworkDevice:
             self.connection.send_config_set(commands)
             return self.connection.send_command("write memory")
         except Exception as e:
-            print(f"Command execution failed: {str(e)}")
             raise
         finally:
             self.disconnect()
@@ -173,13 +167,11 @@ class NetworkDevice:
                 )
                 all_commands.extend(commands)
             except Exception as e:
-                print(f"Failed to render VLAN {vlan['vlan_id']}: {str(e)}")
                 raise
 
         try:
             self._send_commands(all_commands)
         except Exception as e:
-            print(f"VLAN creation failed: {str(e)}")
             raise
 
     def __enter__(self):
@@ -380,7 +372,6 @@ class NetworkDevice:
         try:
             if not self.connection:
                 self.connect()
-            print("Applying additional configuration from file", device)
             import tempfile
             uploaded_file = device  # This is likely an InMemoryUploadedFile
             with tempfile.NamedTemporaryFile(delete=False, suffix=".txt") as temp_file:
@@ -388,10 +379,8 @@ class NetworkDevice:
                 for chunk in uploaded_file.chunks():
                     temp_file.write(chunk)
             self.connection.send_config_from_file(str(temp_path))
-            print("Additional configuration applied successfully")
             temp_path.unlink()  # Remove temp file after use
         except Exception as e:
-            print(f"Failed to apply additional configuration: {str(e)}")
             raise
         finally:
             if self.connection:

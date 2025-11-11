@@ -153,7 +153,6 @@ class ConfigFileUploadView(View):
                     successful_flows = []
                     failed_flows = [] 
                     for flow in flows:
-                        print("Processing flow:", flow)
                         flow_id = flow.get('id') 
                         table_id = flow.get('table_id',  0 )
 
@@ -169,8 +168,6 @@ class ConfigFileUploadView(View):
                                     flow['flow-name'] = flow_id
                             elif  isinstance(flow_id, str):
                                 flow['flow_id'] = flow_id
-                            print(f"Processing flow ID: {flow_id} on device {node_id}")
-                            print(f"Flow details: {flow}")
                             response = flow_from_file(node_id, table_id, flow_id, {"flow": flow}) 
                             if response.status_code in [200, 201]:
                                 successful_flows.append(flow)
@@ -252,11 +249,11 @@ def delete_flow_from_file(device):
                 try:
                     response = delete_flow_robust(node_id, flow.get('table_id', 0), flow_id) 
                     if response.status_code in [200, 204]:
-                        print(f"Flow {flow_id} deleted successfully from device {node_id}.")
+                        pass
                     else:
-                        print(f"Failed to delete flow {flow_id} from device {node_id}: {response.text}")
+                        pass
                 except requests.RequestException as req_err:
-                    print(f"Request error while deleting flow {flow_id}: {str(req_err)}")
+                    pass
         file_data['flows'] = flows
         return JsonResponse({'success': True, 'message': 'Flusso eliminato con successo.'})
     return JsonResponse({'success': False, 'message': 'File di configurazione non trovato.'})

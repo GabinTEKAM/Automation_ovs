@@ -41,15 +41,12 @@ class InterfaceManagerView(TemplateView):
         context['devices'] = Apparato.active.all().order_by('device_name')
         if 'device_id' in self.kwargs or  "device" in self.request.GET:
             device_id = self.kwargs.get('device_id') or self.request.GET.get('device')
-            print(f"Selected device ID: {device_id}")
             # Use the active manager to ensure only non-deleted devices are selectable
             selected_device = Apparato.active.filter(id=device_id).first()
             context["devices"] = Apparato.active.all().order_by('device_name')
             context['selected_device'] = selected_device
-            print(f'context', context)
             return context
         context['selected_device'] = None
-        print(f'context', context)
         return context
 
 @method_decorator(login_required, name='dispatch')
@@ -73,7 +70,6 @@ class DeviceConfigAPI(View):
     def get(self, request):
         """Get all configuration data for selected device."""
         device_id = request.GET.get('device_id')
-        print(f"Fetching configuration for device ID: {device_id}")
         if not device_id:
             return JsonResponse({'error': 'Device ID required'}, status=400)
         
@@ -112,10 +108,8 @@ class DeviceConfigAPI(View):
                 'interface_name': intf.interface_name,
                 'isolation_date': intf.current_isolation.isolation_date if intf.current_isolation else None
             } for intf in interfaces_isolated]
-            print(f"Isolated interfaces: {list(interfaces_isolated)}")
             # Get available VLANs for dropdown
             vlans = VLAN.objects.filter(device=device).exclude(vlan_description="security").values('id', 'vlan_number')
-            print('interfaces_data', interfaces_data)
             return JsonResponse({
                 'status': 'success',
                 'interfaces': interfaces_data,
@@ -125,7 +119,6 @@ class DeviceConfigAPI(View):
             })
             
         except Exception as e:
-            print(f"Error fetching device config: {str(e)}")
             return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
 
     def post(self, request):
@@ -234,7 +227,6 @@ class DeviceConfigAPI(View):
                         'previous_allowed_vlans': old_allowed_vlans
                     })
             
-            print(f"Processing: {len(access_interfaces)} access, {len(trunk_interfaces)} trunk, {len(reset_interfaces)} reset interfaces")
             if device.protocol == "SSH":
             # Connect to device and apply configuration
                 netmiko_params = { 
@@ -256,7 +248,6 @@ class DeviceConfigAPI(View):
                 
                 # Handle reset interfaces - set to default VLAN 1 (access mode)
                 if reset_interfaces:
-                    print(f"Resetting {len(reset_interfaces)} interfaces to default VLAN 1")
                     reset_access_interfaces = []
                     for reset_intf in reset_interfaces:
                         reset_access_interfaces.append({
@@ -275,8 +266,6 @@ class DeviceConfigAPI(View):
                     raise ValidationError(f"Node datapath_id not found for device {device.ip_address}")
                 
                 # Apply configuration via ODL flows
-                print(f"Configuring OpenFlow device {node_id}")
-                
                 # First, handle interface resets and modifications by deleting old flows
                 interfaces_to_reset = []
                 interfaces_to_modify = []
@@ -313,26 +302,19 @@ class DeviceConfigAPI(View):
                                 'current_config': current_config
                             })
                     except Interfacce.DoesNotExist:
-                        print(f"Interface {interface_name} not found in database")
+                        pass
                 
                 # Delete flows for interfaces being reset
                 for reset_intf in interfaces_to_reset:
                     interface_name = reset_intf['name']
                     current_config = reset_intf['current_config']
-                    print(f"🔄 Resetting interface {interface_name}")
                     delete_interface_flows(node_id, interface_name, current_config)
                 
                 # Delete flows for interfaces being modified (they'll get new flows)
                 for modify_intf in interfaces_to_modify:
                     interface_name = modify_intf['name']
                     current_config = modify_intf['current_config']
-                    print(f"🔧 Preparing interface {interface_name} for modification")
                     delete_interface_flows(node_id, interface_name, current_config)
-                
-                # Log reset interfaces for clarity
-                if reset_interfaces:
-                    reset_interface_names = [intf['interface_name'] for intf in reset_interfaces]
-                    print(f"Reset interfaces (flows deleted): {reset_interface_names}")
                 
                 # Ensure classification flow exists for new flows
                 create_classification_flow(node_id)
@@ -387,8 +369,6 @@ class DeviceConfigAPI(View):
                         'allowed_interfaces': allowed_interfaces
                     })
                 
-                print("Access Ports to be configured:", access_ports)
-
                 # Prepare trunk port configurations
                 trunk_ports = []
                 for interface in trunk_interfaces:
@@ -407,44 +387,26 @@ class DeviceConfigAPI(View):
                             'allowed_interfaces': allowed_interfaces
                         })
                 
-                print("Trunk Ports to be configured:", trunk_ports)
-
                 # Apply configurations in parallel
                 results = {}
                 try:
                     if access_ports:
-                        print(f"Configuring {len(access_ports)} access ports...{access_ports}")
                         access_results = configure_vlan_access_ports_parallel(node_id, access_ports)
                         results['access'] = access_results
-                        
-                        if access_results['failed']:
-                            failed_ports = [f"{p['port']}: {p['error']}" for p in access_results['failed']]
-                            print(f"Failed access ports: {failed_ports}")
                     
                     if trunk_ports:
-                        print(f"Configuring {len(trunk_ports)} trunk port VLANs... {trunk_ports}")
                         trunk_results = configure_vlan_trunk_ports_parallel(node_id, trunk_ports)
                         results['trunk'] = trunk_results
-                        
-                        if trunk_results['failed']:
-                            failed_ports = [f"{p['port']}: {p['error']}" for p in trunk_results['failed']]
-                            print(f"Failed trunk ports: {failed_ports}")
-                    
-                    print(f"OpenFlow configuration results: {results}")
                     
                 except Exception as e:
-                    print(f"Error configuring OpenFlow device: {e}")
                     raise ValidationError(f"Error configuring OpenFlow device: {e}")
                 
             # If everything is successful, return success response
-            print("Configuration applied successfully")
             return JsonResponse({
                 'status':"success"
             })
             
         except Exception as e:
-            print(e)
-            print(f"Error applying configuration: {str(e)}")
             return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
 
 @method_decorator(login_required, name='dispatch')
@@ -671,7 +633,6 @@ class InterfaceDiscoveryView(View):
                     if device_params: 
                         device_dpid = device_params['datapath_id']
                         interfaces = device_params["Interfaces"]
-                        print(f"Processing OpenFlow device {device_id} with DPID {device_dpid} and interfaces {interfaces}")
                         
                         # Clear existing interfaces first
                         Interfacce.objects.filter(device=device).delete() 
@@ -686,14 +647,11 @@ class InterfaceDiscoveryView(View):
                         device.datapath_id = device_dpid
                         device.save()
                         
-                        print(f"Successfully discovered {len(interfaces)} interfaces for OpenFlow device")
                         return redirect('interface-manager', device_id=device.id)
                     else:
-                        print(f"No matching datapath for device  with IP {device.ip_address}")
                         return JsonResponse({'status': 'error', 'message': 'No matching datapath found in ODL'}, status=400)
                         
                 except Exception as e:
-                    print(f"Error processing OpenFlow device {device_id}: {str(e)}")
                     return JsonResponse({'status': 'error', 'message': f'OpenFlow discovery failed: {str(e)}'}, status=400)
             
             else:
@@ -702,7 +660,6 @@ class InterfaceDiscoveryView(View):
                 if not interfaces_result[0]:
                     return JsonResponse({'status': 'error', 'message': interfaces_result[1]}, status=400)
                 
-                print(f"Successfully discovered {interfaces_result[1]} interfaces for device {device.device_name}")
             vlan = VLAN.objects.get(vlan_description = "security",device=device )
             # Prepare device parameters
             device_params = {
@@ -718,15 +675,12 @@ class InterfaceDiscoveryView(View):
             return redirect('interface-manager', device_id=device.id)
 
         except Exception as e:
-            print(f"Error during interface discovery: {str(e)}")
             if isinstance(e, Apparato.DoesNotExist):
-                print("Device not found.")
                 return JsonResponse({'status': 'error', 'message': 'Device not found'}, status=404)
             elif isinstance(e, ValidationError):
-                print(f"Validation error: {str(e)}")
                 return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
             else:
-                print(f"Unexpected error: {str(e)}")
+                pass
             return JsonResponse({'status': 'error', 'message': str(e)}, status=400) 
         
 @method_decorator(login_required, name='dispatch')

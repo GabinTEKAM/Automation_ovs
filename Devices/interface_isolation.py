@@ -99,7 +99,6 @@ class InterfaceIsolatedView(View):
                     
                     return JsonResponse({"success": "success"})
         except Exception as e:
-            print(f"Error removing isolation: {str(e)}")
             return JsonResponse({"success":False}) 
 
 # @api_view(["POST"])
@@ -211,7 +210,6 @@ def interface_isolation(request):
             interface.save()
             return Response({"success": True, "message": f"Interface {interface_name} isolated successfully.", "isolation_date": interface.current_isolation.isolation_date if interface.current_isolation else None}) 
         except Exception as e:
-            print(f"Error isolating interface:{interface_name},  {str(e)}")
             return Response({"success": False, "error": str(e)}, status=500)
     else:
         try:
@@ -224,5 +222,4 @@ def interface_isolation(request):
                 interface.save() 
                 return Response({"success": True, "message": f"Interface {interface_name} isolated successfully.", "isolation_date": interface.current_isolation.isolation_date if interface.current_isolation else None})
         except Exception as e:
-            print(f"Error isolating interface:{interface_name},  {str(e)}")
             return Response({"success": False, "error": str(e)}, status=500)

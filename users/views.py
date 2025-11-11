@@ -18,7 +18,6 @@ def profile(request):
     Returns:
         HttpResponse: The rendered profile page with the current user's data.
     """
-    print("user",  request.user,  request.user.first_name)
     return render(request, 'users/profile.html', {
         'user': request.user
     })

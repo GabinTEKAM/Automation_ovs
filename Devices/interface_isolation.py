@@ -233,10 +233,15 @@ def interface_isolation(request):
             # Refresh to get the isolation history with the correct timestamp
             interface.refresh_from_db()
             
+            # Convert isolation_date to local timezone for response
+            isolation_date_local = None
+            if interface.current_isolation:
+                isolation_date_local = timezone.localtime(interface.current_isolation.isolation_date)
+            
             return Response({
                 "success": True, 
                 "message": f"Interface {interface_name} isolated successfully.",
-                "isolation_date": interface.current_isolation.isolation_date if interface.current_isolation else None
+                "isolation_date": isolation_date_local
             }) 
         except Exception as e:
             return Response({"success": False, "error": str(e)}, status=500)
@@ -262,10 +267,15 @@ def interface_isolation(request):
                 # Refresh to get the isolation history with the correct timestamp
                 interface.refresh_from_db()
                 
+                # Convert isolation_date to local timezone for response
+                isolation_date_local = None
+                if interface.current_isolation:
+                    isolation_date_local = timezone.localtime(interface.current_isolation.isolation_date)
+                
                 return Response({
                     "success": True, 
                     "message": f"Interface {interface_name} isolated successfully.",
-                    "isolation_date": interface.current_isolation.isolation_date if interface.current_isolation else None
+                    "isolation_date": isolation_date_local
                 })
             else:
                 return Response({"success": False, "error": "Failed to apply OpenFlow isolation rule"}, status=500)

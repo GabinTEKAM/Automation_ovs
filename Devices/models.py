@@ -453,7 +453,15 @@ class Interfacce(models.Model):
         Args:
             *args: Positional arguments forwarded to base save().
             **kwargs: Keyword arguments forwarded to base save().
+                - isolation_timestamp (datetime, optional): Specific timestamp to use for isolation history.
+                  If not provided, uses timezone.now().
+                - reinitialization_timestamp (datetime, optional): Specific timestamp to use for reinitialization.
+                  If not provided, uses timezone.now().
         """
+        # Extract custom timestamps from kwargs
+        isolation_timestamp = kwargs.pop('isolation_timestamp', None)
+        reinitialization_timestamp = kwargs.pop('reinitialization_timestamp', None)
+        
         # Check if this is an update and isolation status has changed
         if self.pk:
             old = Interfacce.objects.get(pk=self.pk)
@@ -462,14 +470,14 @@ class Interfacce(models.Model):
                 super().save(*args, **kwargs)  # Save first to ensure we have a valid instance
                 Isolation_History.objects.create(
                     interface=self,
-                    isolation_date=timezone.now()
+                    isolation_date=isolation_timestamp or timezone.now()
                 )
                 return
             elif old.is_isolated and not self.is_isolated:
                 # Interface is being reinitialized
                 active_isolation = self.current_isolation
                 if active_isolation:
-                    active_isolation.reinitialization_date = timezone.now()
+                    active_isolation.reinitialization_date = reinitialization_timestamp or timezone.now()
                     active_isolation.save()
 
         # automatic validation for each creation or modification

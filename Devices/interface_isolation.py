@@ -2,6 +2,7 @@ import json
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.views import View
+from django.utils import timezone
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
@@ -74,6 +75,8 @@ class InterfaceIsolatedView(View):
             interface_name,  device = interface.interface_name, interface.device
             if  device.protocol=="SSH": 
             # Connect to device and apply configuration
+                from django.utils import timezone
+                
                 netmiko_params = { 
                     'device_type': device.device_type,
                     'host': device.ip_address,
@@ -82,20 +85,32 @@ class InterfaceIsolatedView(View):
                     'secret': device.decrypted_enable_password,
                 }
                 connection = NetworkDevice(netmiko_params)
-                connection.assign_interf_vlan_access([{"interface_name": interface_name, "vlan_id": vlan_number}]) 
-                # Update interface status
+                
+                # Capture timestamp RIGHT BEFORE sending the reinitialization command
+                reinitialization_timestamp = timezone.now()
+                
+                # Send the reinitialization command
+                connection.assign_interf_vlan_access([{"interface_name": interface_name, "vlan_id": vlan_number}])
+                
+                # Update interface status with the captured timestamp
                 interface.is_isolated = False
-                interface.save()
+                interface.save(reinitialization_timestamp=reinitialization_timestamp)
+                
                 return JsonResponse({"success": "success"})
             else:
+                from django.utils import timezone
+                
                 node_id = find_node_by_ip(device.ip_address)
                 if node_id:
+                    # Capture timestamp RIGHT BEFORE removing the isolation flow
+                    reinitialization_timestamp = timezone.now()
+                    
                     # Remove isolation flow from OpenFlow device
                     remove_isolated_interface(node_id, interface_name)
                     
-                    # Update interface status and handle reinitialization history
+                    # Update interface status and handle reinitialization history with captured timestamp
                     interface.is_isolated = False
-                    interface.save()
+                    interface.save(reinitialization_timestamp=reinitialization_timestamp)
                     
                     return JsonResponse({"success": "success"})
         except Exception as e:
@@ -193,7 +208,7 @@ def interface_isolation(request):
         interface_name = interface_name[:-1].strip()
     vlan = VLAN.objects.get(vlan_description = "security",device=device ).vlan_number
     if  device.protocol=="SSH": 
-        try:
+        try:            
             # Connect to device and apply configuration
             netmiko_params = { 
                 'device_type': device.device_type,
@@ -203,23 +218,56 @@ def interface_isolation(request):
                 'secret': device.decrypted_enable_password,
             }
             connection = NetworkDevice(netmiko_params)
+            
+            # Capture timestamp RIGHT BEFORE sending the isolation command
+            isolation_timestamp = timezone.now()
+            
+            # Send the isolation command
             connection.assign_interf_vlan_access([{"interface_name": interface_name, "vlan_id": vlan}])
-            # Update interface status and create isolation history
+            
+            # Update interface status and create isolation history with the captured timestamp
             interface = Interfacce.objects.get(interface_name=interface_name, device=device)
             interface.is_isolated = True
-            interface.save()
-            return Response({"success": True, "message": f"Interface {interface_name} isolated successfully.", "isolation_date": interface.current_isolation.isolation_date if interface.current_isolation else None}) 
+            interface.save(isolation_timestamp=isolation_timestamp)
+            
+            # Refresh to get the isolation history with the correct timestamp
+            interface.refresh_from_db()
+            
+            return Response({
+                "success": True, 
+                "message": f"Interface {interface_name} isolated successfully.",
+                "isolation_date": interface.current_isolation.isolation_date if interface.current_isolation else None
+            }) 
         except Exception as e:
             return Response({"success": False, "error": str(e)}, status=500)
     else:
-        try:
+        try:            
             node_id = f"openflow:{device.datapath_id}"
-            result = isolated_interface(node_id, interface_name)
-            if  result: 
-                # Update interface status and create isolation history
+            
+            # Capture timestamp RIGHT BEFORE sending the OpenFlow rule
+            isolation_timestamp = timezone.now()
+            
+            # Get result and timestamp from OpenFlow (it returns tuple)
+            success, openflow_timestamp = isolated_interface(node_id, interface_name)
+            
+            if success: 
+                # Use the OpenFlow timestamp if available, otherwise use the pre-captured one
+                actual_timestamp = openflow_timestamp or isolation_timestamp
+                
+                # Update interface status and create isolation history with the captured timestamp
                 interface = Interfacce.objects.get(interface_name=interface_name, device=device)
                 interface.is_isolated = True
-                interface.save() 
-                return Response({"success": True, "message": f"Interface {interface_name} isolated successfully.", "isolation_date": interface.current_isolation.isolation_date if interface.current_isolation else None})
+                interface.save(isolation_timestamp=actual_timestamp)
+                
+                # Refresh to get the isolation history with the correct timestamp
+                interface.refresh_from_db()
+                
+                return Response({
+                    "success": True, 
+                    "message": f"Interface {interface_name} isolated successfully.",
+                    "isolation_date": interface.current_isolation.isolation_date if interface.current_isolation else None
+                })
+            else:
+                return Response({"success": False, "error": "Failed to apply OpenFlow isolation rule"}, status=500)
         except Exception as e:
             return Response({"success": False, "error": str(e)}, status=500)

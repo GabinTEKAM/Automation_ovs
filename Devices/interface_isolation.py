@@ -248,11 +248,11 @@ def interface_isolation(request):
             isolation_timestamp = timezone.now()
             
             # Get result and timestamp from OpenFlow (it returns tuple)
-            success, openflow_timestamp = isolated_interface(node_id, interface_name)
+            success = isolated_interface(node_id, interface_name)
             
             if success: 
                 # Use the OpenFlow timestamp if available, otherwise use the pre-captured one
-                actual_timestamp = openflow_timestamp or isolation_timestamp
+                actual_timestamp =  isolation_timestamp
                 
                 # Update interface status and create isolation history with the captured timestamp
                 interface = Interfacce.objects.get(interface_name=interface_name, device=device)

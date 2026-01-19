@@ -270,51 +270,52 @@ class DeviceConfigAPI(View):
                 interfaces_to_reset = []
                 interfaces_to_modify = []
                 
-                # Categorize interfaces for targeted deletion
-                # For OpenFlow, we query the UPDATED database state because flows are managed there
+                # Categorize interfaces for targeted deletion using PREVIOUS state
+                # We need the OLD configuration to delete the OLD flows
                 for interface in config['interfaces']:
+                    interface_id = interface['id']
                     interface_name = interface['interface_name']
                     new_mode = interface.get('mode')
                     
-                    # Get current interface configuration from database (already updated)
-                    try:
-                        current_intf = Interfacce.objects.get(
-                            device=device, 
-                            interface_name=interface_name
-                        )
-                        
-                        current_config = {
-                            'mode': current_intf.mode,
-                            'vlan_id': current_intf.vlan.vlan_number if current_intf.vlan else None,
-                            'allowed_vlans': [v.vlan_number for v in current_intf.allowed_vlans.all()]
-                        }
-                        
+                    # Get the PREVIOUS state (before database update)
+                    prev_state = previous_state.get(interface_id, {})
+                    old_mode = prev_state.get('mode')
+                    old_vlan = prev_state.get('vlan')
+                    old_allowed_vlans = prev_state.get('allowed_vlans', [])
+                    
+                    # Build old configuration from previous state
+                    old_config = {
+                        'mode': old_mode,
+                        'vlan_id': old_vlan,
+                        'allowed_vlans': old_allowed_vlans
+                    }
+                    
+                    # Only delete flows if there was a previous configuration
+                    if old_mode:
                         if not new_mode or new_mode == '':
                             # Interface being reset
                             interfaces_to_reset.append({
                                 'name': interface_name,
-                                'current_config': current_config
+                                'old_config': old_config
                             })
                         else:
                             # Interface being modified
                             interfaces_to_modify.append({
                                 'name': interface_name,
-                                'current_config': current_config
+                                'old_config': old_config
                             })
-                    except Interfacce.DoesNotExist:
-                        pass
                 
                 # Delete flows for interfaces being reset
                 for reset_intf in interfaces_to_reset:
                     interface_name = reset_intf['name']
-                    current_config = reset_intf['current_config']
-                    delete_interface_flows(node_id, interface_name, current_config)
+                    old_config = reset_intf['old_config']
+                    delete_interface_flows(node_id, interface_name, old_config)
                 
                 # Delete flows for interfaces being modified (they'll get new flows)
                 for modify_intf in interfaces_to_modify:
                     interface_name = modify_intf['name']
-                    current_config = modify_intf['current_config']
-                    delete_interface_flows(node_id, interface_name, current_config)
+                    old_config = modify_intf['old_config']
+                    delete_interface_flows(node_id, interface_name, old_config)
                 
                 # Ensure classification flow exists for new flows
                 create_classification_flow(node_id)

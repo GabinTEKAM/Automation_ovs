@@ -1,0 +1,4 @@
+vlan_number,vlan_description
+1,Admin
+101,Subnet101
+102,Subnet_Servizio

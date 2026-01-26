@@ -4,7 +4,7 @@ import concurrent.futures
 from urllib.parse import quote
 
 # === CONFIGURATION ===
-ODL_BASE_URL = "http://192.168.102.50:8181/restconf"
+ODL_BASE_URL = "http://192.168.227.241:8181/restconf"
 ODL_USERNAME = "admin"
 ODL_PASSWORD = "admin"
 ODL_AUTH = ("admin",  "admin")
@@ -207,9 +207,6 @@ def access_interface_vlan(node_id: str, interface_name: str, vlan_id: int, allow
                 })
                 action_order += 1
     
-    # If no valid output interfaces, use FLOOD as fallback
-    if not output_actions:
-        output_actions = [{"order": 2, "output-action": {"output-node-connector": "FLOOD"}}]
     
     flow1_body = {
         "flow": {
@@ -581,4 +578,179 @@ def cleanup_table_flows(node_id: str, table_id: int=1) -> bool:
         return True
         
     except Exception as e:
+        return False
+
+def get_device_mac_address(node_id: str) -> Optional[str]:
+    """
+    Retrieve the MAC address of the LOCAL port for the given node from ODL.
+    
+    Args:
+        node_id (str): OpenFlow node ID (e.g., "openflow:123")
+    
+    Returns:
+        str: MAC address in format "xx:xx:xx:xx:xx:xx" if found, None otherwise
+    
+    Side Effects:
+        Makes a GET request to the ODL REST API
+    """
+    try:
+        nodes = get_nodes()
+        for node in nodes.get('nodes', {}).get('node', []):
+            if node.get('id') == node_id:
+                # Look for LOCAL port connector
+                for connector in node.get('node-connector', []):
+                    connector_id = connector.get('id', '')
+                    if 'LOCAL' in connector_id:
+                        # Get hardware address from connector
+                        mac = connector.get('flow-node-inventory:hardware-address')
+                        if mac:
+                            return mac
+        return None
+    except Exception as e:
+        return None
+
+def push_management_flows(node_id: str, device_ip: str, device_mac: Optional[str] = None) -> bool:
+    """
+    Push critical management flows to ensure SSH and ping connectivity to OVS device.
+    These flows have high priority (4200) to prevent other flows from blocking management access.
+    
+    Creates three flows:
+    1. Management MAC - Routes traffic destined to device MAC to LOCAL port
+    2. Management IP - Routes traffic destined to device IP to LOCAL port  
+    3. From LOCAL - Routes traffic from LOCAL port to NORMAL processing
+    
+    Args:
+        node_id (str): OpenFlow node ID (e.g., "openflow:123")
+        device_ip (str): IP address of the OVS device (e.g., "10.144.45.4")
+        device_mac (str, optional): MAC address of the OVS device. If not provided, will attempt to retrieve from ODL.
+    
+    Returns:
+        bool: True if all flows were successfully created, False otherwise
+    
+    Side Effects:
+        Overwrites existing management flows if they exist
+    """
+    # If MAC not provided, try to get it from ODL
+    if not device_mac:
+        device_mac = get_device_mac_address(node_id)
+    
+    try:
+        # Flow 1: Management MAC - forward traffic to device MAC to LOCAL
+        if device_mac:
+            flow1_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/0/flow/management_mac"
+            flow1_body = {
+                "flow": {
+                    "id": "management_mac",
+                    "table_id": 0,
+                    "priority": 4200,
+                    "hard-timeout": 0,
+                    "idle-timeout": 0,
+                    "match": {
+                        "ethernet-match": {
+                            "ethernet-destination": {
+                                "address": device_mac
+                            }
+                        }
+                    },
+                    "instructions": {
+                        "instruction": [
+                            {
+                                "order": 0,
+                                "apply-actions": {
+                                    "action": [
+                                        {
+                                            "order": 0,
+                                            "output-action": {
+                                                "output-node-connector": "LOCAL"
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        ]
+                    },
+                    "cookie": 0x60000001,
+                    "flow-name": "management_mac"
+                }
+            }
+            send_odl_request("PUT", flow1_url, data=flow1_body)
+        
+        # Flow 2: Management IP - forward traffic to device IP to LOCAL
+        flow2_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/0/flow/management_ip"
+        flow2_body = {
+            "flow": {
+                "id": "management_ip",
+                "table_id": 0,
+                "priority": 4200,
+                "hard-timeout": 0,
+                "idle-timeout": 0,
+                "match": {
+                    "ethernet-match": {
+                        "ethernet-type": {
+                            "type": 2048  # IPv4
+                        }
+                    },
+                    "ipv4-destination": f"{device_ip}/32"
+                },
+                "instructions": {
+                    "instruction": [
+                        {
+                            "order": 0,
+                            "apply-actions": {
+                                "action": [
+                                    {
+                                        "order": 0,
+                                        "output-action": {
+                                            "output-node-connector": "LOCAL"
+                                        }
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                },
+                "cookie": 0x60000002,
+                "flow-name": "management_ip"
+            }
+        }
+        send_odl_request("PUT", flow2_url, data=flow2_body)
+        
+        # Flow 3: From LOCAL - forward traffic from LOCAL to NORMAL processing
+        flow3_url = f"/config/opendaylight-inventory:nodes/node/{node_id}/table/0/flow/from_local"
+        flow3_body = {
+            "flow": {
+                "id": "from_local",
+                "table_id": 0,
+                "priority": 4200,
+                "hard-timeout": 0,
+                "idle-timeout": 0,
+                "match": {
+                    "in-port": "LOCAL"
+                },
+                "instructions": {
+                    "instruction": [
+                        {
+                            "order": 0,
+                            "apply-actions": {
+                                "action": [
+                                    {
+                                        "order": 0,
+                                        "output-action": {
+                                            "output-node-connector": "NORMAL"
+                                        }
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                },
+                "cookie": 0x60000003,
+                "flow-name": "from_local"
+            }
+        }
+        send_odl_request("PUT", flow3_url, data=flow3_body)
+        
+        return True
+        
+    except requests.exceptions.RequestException as e:
         return False

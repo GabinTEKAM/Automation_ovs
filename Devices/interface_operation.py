@@ -634,6 +634,14 @@ class InterfaceDiscoveryView(View):
                     if device_params: 
                         device_dpid = device_params['datapath_id']
                         interfaces = device_params["Interfaces"]
+                        node_id = f"openflow:{device_dpid}"
+                        
+                        # Push management flows to ensure SSH/ping connectivity
+                        try:
+                            push_management_flows(node_id, device.ip_address)
+                        except Exception as flow_error:
+                            # Log but continue - management flows are important but not critical
+                            pass
                         
                         # Clear existing interfaces first
                         Interfacce.objects.filter(device=device).delete() 

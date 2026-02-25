@@ -24,7 +24,7 @@ def profile(request):
 
 
 # views.py
-# @login_required
+@login_required
 def register(request):
     """Handle user registration if user is admin with a custom form.
 
@@ -86,13 +86,17 @@ class CustomPasswordChangeView(PasswordChangeView):
 
 class CustomPasswordChangeDoneView(PasswordChangeDoneView):
     template_name = 'users/password_change_done.html' 
-
+@login_required
 def  list_users(request):
+    
     """Render a listing of  users.
 
     Returns a template rendering containing basic user fields suitable
     for administration.
     """
+    if not request.user.is_admin:
+        messages.error(request, "Non hai i permessi per visualizzare la lista degli utenti.")
+        return redirect('profile')
     users = User.objects.filter(is_superuser=False).values('id', 'username', 'email', 'is_staff', "last_name", 'date_joined', 'first_name')
     return render(request, 'users/list_users.html', {'users': users})
 
